@@ -238,13 +238,20 @@ button { color: inherit; }
 
 * { margin:0; padding:0; box-sizing:border-box; }
 body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Heebo",Arial,sans-serif; background:var(--field); color:var(--ink); }
-.hero { background:linear-gradient(160deg,var(--sidebar),var(--accent)); color:var(--on-accent); padding:34px 20px 30px; }
+/* The colour on top, as on Home: --band and --on-band (v0.104.2). It was
+   --accent / --on-accent, which at night turn light blue / dark, so the
+   header faded from near-black to light blue under dark text. */
+.hero { background:linear-gradient(160deg,var(--sidebar),var(--band)); color:var(--on-band); padding:34px 20px 30px; }
 .hero-inner { max-width:640px; margin:0 auto; }
 .logo { display:inline-flex; align-items:center; gap:9px; margin-bottom:18px; }
 .logo-tile { width:34px; height:34px; border-radius:9px; background:var(--accent); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:17px; color:var(--on-accent); }
 .logo-name { font-weight:800; font-size:15px; letter-spacing:0.3px; }
+/* The logo is the way back into the app (v0.104.2); signed in, it reads "‹ Trustnet" */
+a.logo { color:inherit; text-decoration:none; }
+.logo.is-back { padding:5px 14px 5px 8px; border-radius:999px; background:var(--band-fill); }
+.logo-back { font-size:28px; line-height:1; font-weight:400; margin:-3px -3px 0 0; }
 .col-title { font-size:26px; font-weight:800; letter-spacing:-0.5px; line-height:1.25; }
-.col-desc { font-size:14px; color:var(--muted); margin-top:8px; line-height:1.6; }
+.col-desc { font-size:14px; color:var(--on-band); opacity:0.88; margin-top:8px; line-height:1.6; }
 .curator { display:inline-flex; align-items:center; gap:8px; margin-top:14px; background:rgba(255,255,255,0.1); border-radius:20px; padding:6px 14px 6px 8px; font-size:12.5px; }
 .curator-avatar { width:24px; height:24px; border-radius:50%; background:var(--warn-line); color:var(--on-accent); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; }
 .wrap { max-width:640px; margin:0 auto; padding:20px 16px 120px; }
@@ -269,7 +276,7 @@ body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Heebo",Ar
 </head>
 <body>
 <div class="hero"><div class="hero-inner">
-  <div class="logo"><div class="logo-tile">T</div><div class="logo-name">Trustnet</div></div>
+  <a class="logo" id="c-home" href="/" aria-label="Trustnet"><span class="logo-back" id="c-back" hidden>&lsaquo;</span><div class="logo-tile">T</div><div class="logo-name">Trustnet</div></a>
   <div class="col-title" id="c-title">Loading list…</div>
   <div class="col-desc" id="c-desc" style="display:none;"></div>
   <div class="curator" id="c-curator" style="display:none;"></div>
@@ -290,50 +297,6 @@ var CAT_HUES = {
   culture:{ fg:'var(--tag-4)', bg:'var(--tag-4-soft)' }, hobbies:{ fg:'var(--tag-3)', bg:'var(--tag-3-soft)' },
   professional:{ fg:'var(--tag-8)', bg:'var(--tag-8-soft)' }, other:{ fg:'var(--tag-7)', bg:'var(--tag-7-soft)' }
 };
-function esc(s) {
-  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-function catLabel(c) { return c ? c.charAt(0).toUpperCase() + c.slice(1) : ''; }
-function render(data) {
-  window.__curator = data.curator;
-  window.__ownerId = data.owner_id || null;
-  document.title = data.title + ' — Trustnet';
-  document.getElementById('c-title').textContent = data.title;
-  if (data.description) {
-    var d = document.getElementById('c-desc');
-    d.textContent = data.description; d.style.display = 'block';
-  }
-  var cu = document.getElementById('c-curator');
-  cu.innerHTML = '<span class="curator-avatar">' + esc((data.curator || '?').charAt(0).toUpperCase()) + '</span>'
-    + '<span>Curated by <b>' + esc(data.curator) + '</b></span>';
-  cu.style.display = 'inline-flex';
-  var cl = document.getElementById('c-count');
-  cl.textContent = data.count + (data.count === 1 ? ' RECOMMENDATION' : ' RECOMMENDATIONS');
-  cl.style.display = 'block';
-  var html = '';
-  for (var i = 0; i < data.items.length; i++) {
-    var it = data.items[i];
-    var h = CAT_HUES[it.category] || CAT_HUES.other;
-    var h2 = CAT_HUES[it.category] || CAT_HUES.other;
-    var letter = String(it.name || '?').trim().charAt(0).toUpperCase() || '?';
-    var thumb = it.image_url
-      ? '<div class="thumb" style="background-image:url(&quot;' + esc(it.image_url) + '&quot;);"></div>'
-      : '<div class="thumb" style="background:' + h2.bg + ';color:' + h2.fg + ';font-weight:800;font-size:22px;">' + esc(letter) + '</div>';
-    html += '<div class="card" dir="auto">' + thumb + '<div style="flex:1;min-width:0;">'
-      + '<div class="item-name">' + esc(it.name) + '</div>'
-      + (it.location ? '<div class="item-loc">' + esc(it.location) + '</div>' : '')
-      + (it.phone ? '<a class="item-tel" href="tel:' + esc(it.phone) + '">\u260E ' + esc(it.phone) + '</a>' : '')
-      + (it.rating ? '<div class="stars">' + '\u2605\u2605\u2605\u2605\u2605'.slice(0, it.rating) + '</div>' : '')
-      + (it.note ? '<div class="item-note"><b>' + esc(data.curator) + ':</b> ' + esc(it.note) + '</div>' : '')
-      + (it.category ? '<span class="chip" style="color:' + h.fg + ';background:' + h.bg + ';">' + esc(catLabel(it.category)) + '</span>' : '')
-      + '</div></div>';
-  }
-  document.getElementById('c-items').innerHTML = html || '<div class="state">This list is empty.</div>';
-  var token = new URLSearchParams(location.search).get('t') || '';
-  var saveBtn = document.getElementById('c-save');
-  saveBtn.href = '/?collection=' + encodeURIComponent(token);
-  // Session-aware CTA: a signed-in Trustnet user (same origin) sees an
-  // "open" verb, not a "sign up" verb — saving stays idempotent either way.
 // ── TN SESSION STORE (v0.99.11) ───────────────────────────────────────────
 // IDENTICAL in index, respond, collection, connect and confirm;
 // session-cookie-sim.js holds the five copies equal and runs them.
@@ -391,6 +354,50 @@ function tnMoveSessionToCookie() {
   } catch (e) {}
 }
 // ── END TN SESSION STORE ──────────────────────────────────────────────────
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function catLabel(c) { return c ? c.charAt(0).toUpperCase() + c.slice(1) : ''; }
+function render(data) {
+  window.__curator = data.curator;
+  window.__ownerId = data.owner_id || null;
+  document.title = data.title + ' — Trustnet';
+  document.getElementById('c-title').textContent = data.title;
+  if (data.description) {
+    var d = document.getElementById('c-desc');
+    d.textContent = data.description; d.style.display = 'block';
+  }
+  var cu = document.getElementById('c-curator');
+  cu.innerHTML = '<span class="curator-avatar">' + esc((data.curator || '?').charAt(0).toUpperCase()) + '</span>'
+    + '<span>Curated by <b>' + esc(data.curator) + '</b></span>';
+  cu.style.display = 'inline-flex';
+  var cl = document.getElementById('c-count');
+  cl.textContent = data.count + (data.count === 1 ? ' RECOMMENDATION' : ' RECOMMENDATIONS');
+  cl.style.display = 'block';
+  var html = '';
+  for (var i = 0; i < data.items.length; i++) {
+    var it = data.items[i];
+    var h = CAT_HUES[it.category] || CAT_HUES.other;
+    var h2 = CAT_HUES[it.category] || CAT_HUES.other;
+    var letter = String(it.name || '?').trim().charAt(0).toUpperCase() || '?';
+    var thumb = it.image_url
+      ? '<div class="thumb" style="background-image:url(&quot;' + esc(it.image_url) + '&quot;);"></div>'
+      : '<div class="thumb" style="background:' + h2.bg + ';color:' + h2.fg + ';font-weight:800;font-size:22px;">' + esc(letter) + '</div>';
+    html += '<div class="card" dir="auto">' + thumb + '<div style="flex:1;min-width:0;">'
+      + '<div class="item-name">' + esc(it.name) + '</div>'
+      + (it.location ? '<div class="item-loc">' + esc(it.location) + '</div>' : '')
+      + (it.phone ? '<a class="item-tel" href="tel:' + esc(it.phone) + '">\u260E ' + esc(it.phone) + '</a>' : '')
+      + (it.rating ? '<div class="stars">' + '\u2605\u2605\u2605\u2605\u2605'.slice(0, it.rating) + '</div>' : '')
+      + (it.note ? '<div class="item-note"><b>' + esc(data.curator) + ':</b> ' + esc(it.note) + '</div>' : '')
+      + (it.category ? '<span class="chip" style="color:' + h.fg + ';background:' + h.bg + ';">' + esc(catLabel(it.category)) + '</span>' : '')
+      + '</div></div>';
+  }
+  document.getElementById('c-items').innerHTML = html || '<div class="state">This list is empty.</div>';
+  var token = new URLSearchParams(location.search).get('t') || '';
+  var saveBtn = document.getElementById('c-save');
+  saveBtn.href = '/?collection=' + encodeURIComponent(token);
+  // Session-aware CTA: a signed-in Trustnet user (same origin) sees an
+  // "open" verb, not a "sign up" verb — saving stays idempotent either way.
   var viewerId = null;
   // The sign-in is in a cookie since v0.99.11; localStorage only holds one
   // saved before that.
@@ -435,6 +442,31 @@ function tnMoveSessionToCookie() {
   }
   document.getElementById('c-cta').style.display = 'block';
 }
+// THE WAY BACK INTO THE APP (v0.104.2). dan, 7 Nov: "once you toggle the view
+// of a collection there is no way to get back to the app" - the app opened
+// this page in a window of its own, and the page offered its owner nothing to
+// press. The logo goes to the app for everyone; someone signed in sees it as
+// "‹ Trustnet". Come from the app in this window, it goes BACK, to where they
+// were; opened from WhatsApp, it opens the app. Set before the list loads, so
+// a list that cannot load still has it. Checked in collection-back-sim.
+(function() {
+  var home = document.getElementById('c-home');
+  var signedIn = false;
+  try {
+    var s = JSON.parse(tnCookieStorage.getItem(TN_SB_KEY) || localStorage.getItem(TN_SB_KEY) || 'null');
+    signedIn = !!(s && (s.access_token || (s.user && s.user.id)));
+  } catch (e) {}
+  if (signedIn) {
+    home.classList.add('is-back');
+    document.getElementById('c-back').hidden = false;
+    home.setAttribute('aria-label', 'Back to Trustnet');
+  }
+  home.addEventListener('click', function(ev) {
+    var fromApp = false;
+    try { fromApp = history.length > 1 && !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (e) {}
+    if (fromApp) { ev.preventDefault(); history.back(); }
+  });
+})();
 (function() {
   var token = new URLSearchParams(location.search).get('t');
   if (!token) {

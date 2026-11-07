@@ -3038,7 +3038,7 @@ const NAME_PROMPT_FROM = Date.parse('2026-09-09T16:55:00Z');
 // The Trustnet business number, in one place: the invite join and the
 // sign-in both open WhatsApp with it.
 const TN_WA_NUMBER = '972587786049';
-const APP_VERSION = 'v0.104.1 · live';
+const APP_VERSION = 'v0.104.2 · live';
 (function(){ var e = document.getElementById('app-version-footer'); if (e) e.textContent = APP_VERSION; })();
 // The strip is the version marker now. Static "BETA" cannot break; the version
 // is driven by the constant so a bump can never silently stop showing.
@@ -4997,7 +4997,10 @@ function renderInbox() {
               + ' data-question="' + esc(it.body || '') + '" data-who="' + esc(it.who || '') + '"'
               + ' data-when="' + esc(it.ts ? new Date(it.ts).toISOString() : '') + '">From Saved</button>');
     } else if (it.type === 'collection_shared' && it.linkUrl && /^https:\/\//.test(it.linkUrl)) {
-      actions = '<a class="btn btn-primary btn-sm" style="text-decoration:none;" href="' + esc(it.linkUrl) + '" target="tn_ext" rel="noopener">View list</a>';
+      // Our own list page opens in THIS window, and its logo leads back
+      // (v0.104.2, collection-back-sim); anything else keeps a window of its own.
+      const ours = it.linkUrl.indexOf(TN_ORIGIN + '/collection.html') === 0;
+      actions = '<a class="btn btn-primary btn-sm" style="text-decoration:none;" href="' + esc(it.linkUrl) + '"' + (ours ? '' : ' target="tn_ext" rel="noopener"') + '>View list</a>';
     } else if (it.circleId && (it.type === 'invite_accepted' || it.type === 'member_joined')) {
       const c = AppState.circleById(it.circleId);
       actions = c ? '<button class="btn btn-ghost btn-sm" data-action="nav" data-view="circle-detail" data-circle-id="' + esc(it.circleId) + '">Open <bdi>' + esc(c.name) + '</bdi></button>' : '';
@@ -7054,7 +7057,7 @@ function renderCollectionsStrip() {
       + '<button class="btn btn-secondary btn-sm" data-action="copy-collection-link" data-token="' + esc(c.token) + '">Copy link</button>'
       + '<button class="btn btn-ghost btn-sm" data-action="open-modal" data-modal="edit-collection" data-coll-id="' + esc(c.id) + '">Edit</button>'
       + '<button class="btn btn-ghost btn-sm" data-action="delete-collection" data-coll-id="' + esc(c.id) + '" style="color:var(--danger);">Delete</button>'
-      + '<a class="btn btn-ghost btn-sm" href="' + esc(collectionUrl(c.token)) + '" target="tn_ext" rel="noopener">View</a>'
+      + '<a class="btn btn-ghost btn-sm" href="' + esc(collectionUrl(c.token)) + '">View</a>'
       + '</div>'
       + '</div>';
   }).join('');

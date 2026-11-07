@@ -441,6 +441,25 @@ Added 7 Nov:
   also occurs in the Save code above sign-out, so it edited that, broke
   nothing, and still called itself a sabotage. A sabotage's text must occur
   exactly once; check the count, not just that it was found
+- `collection-back-sim.js` — a shared list always has a way back into the
+  app (v0.104.2). dan: "once you toggle the view of a collection there is
+  no way to get back to the app". Saved > More > View (and the Inbox's
+  View list) opened `collection.html` in a window of its own, and the page
+  offered its owner nothing that led back. Both now open in the same
+  window; the logo is the way back ("‹ Trustnet" when signed in: BACK if
+  you came from the app, the app if opened from WhatsApp; a plain logo
+  link for a visitor). The page's TN SESSION STORE moved out of `render()`
+  (same text) so the way back is there before the list loads. Its first
+  picture found the header unreadable at night - it wore `--accent` /
+  `--on-accent`, which flip - so it now wears `--band` / `--on-band`, and
+  the sim measures it against every colour of the gradient. Runs the real
+  app and presses what a person presses; reports whether Chrome kept the
+  app or reloaded it on the way back (it reloaded). Baseline
+  `pre-v0.104.2/`; control fails 13 of 16 (the 3 it passes: two
+  preconditions and the daytime header, which did not change). Seven
+  sabotages, each caught - **one only after it was retargeted**: setting
+  `signedIn = true` where it is declared disabled nothing, because the next
+  line sets it again from the cookie
 
 Added 6 Oct:
 
