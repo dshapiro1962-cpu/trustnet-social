@@ -48,6 +48,15 @@ finish its own work.
   be applied BEFORE that push. `gh` is still not installed; watch
   `supabase functions list` and compare `updated_at` to the push time — a
   version number from an earlier deploy fooled one check on 10 Oct.
+  **The workflow's CLI is PINNED to 2.109.0** (8 Nov). It said `latest`, and
+  CLI v3.0.0 (2 Nov) refuses an unattended deploy without `--yes` and removed
+  `--project-ref`: the push of 8 Nov deployed NOTHING, and the run's only
+  public line was "exit code 1" (step logs need a sign-in). If it fails again,
+  deploy the changed function by hand - `supabase functions deploy <fn>
+  --project-ref kgsdtfrcyjrxeyqqxoic --use-api` (plus `--no-verify-jwt` for
+  the functions `config.toml` lists) - then `supabase functions download` it
+  and diff against git. Moving to v3 is a deliberate change: its flags first,
+  then the pin.
 - **Workflow results ARE readable without `gh`**: the repo is public, so
   `curl https://api.github.com/repos/dshapiro1962-cpu/trustnet-social/actions/workflows/e2e.yml/runs`
   lists runs with no sign-in, and `.../check-runs/<job id>/annotations` gives

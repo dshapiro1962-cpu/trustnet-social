@@ -17,7 +17,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # PINNED, never `latest` (8 Nov 2026). CLI v3.0.0 (2 Nov) refuses an
+          # unattended deploy without --yes and removed --project-ref, so the
+          # push of 8 Nov deployed NOTHING and said only "exit code 1". 2.109.0
+          # is the version dan's machine deploys with. Moving to v3 is a
+          # deliberate change: new flags, then this number. Same rule as the
+          # supabase-js pin in the pages (CLAUDE.md).
+          version: 2.109.0
       - name: Deploy all functions
         run: |
           set -e
