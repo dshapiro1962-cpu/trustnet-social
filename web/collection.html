@@ -451,6 +451,9 @@ function render(data) {
 // a list that cannot load still has it. Checked in collection-back-sim.
 (function() {
   var home = document.getElementById('c-home');
+  // Without it, this must not stop the list loading (collection-page-sim
+  // found the unguarded call, 8 Nov 2026).
+  if (!home) return;
   var signedIn = false;
   try {
     var s = JSON.parse(tnCookieStorage.getItem(TN_SB_KEY) || localStorage.getItem(TN_SB_KEY) || 'null');

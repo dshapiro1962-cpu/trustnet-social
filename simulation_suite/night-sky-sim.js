@@ -114,7 +114,9 @@ const ck = (n, c, x) => {
       ck('...and the question is IN the sky, continuing it down', R.askBg === R.night && R.touch <= 1, JSON.stringify({ ask: R.askBg, gap: R.touch }));
       ck('...large and white', /Where do we eat in Lecce on a Sunday\?/.test(R.q) && R.size >= 22 && R.weight >= 700 && R.colour === R.white, JSON.stringify({ size: R.size, w: R.weight, c: R.colour }));
       ck('...under who is asking', /^Tom is asking their Travel circle$/.test(R.who), R.who);
-      ck('...and the page says it is r2.9', R.stamp === 'r2.9', R.stamp);
+      // r2.9 OR LATER (r2.10, v0.104.3, added the way back): a stamp pinned to
+      // one release fails every release after it for nothing.
+      ck('...and the page says it is r2.9 or later', (function (m) { return !!m && (+m[1] > 2 || (+m[1] === 2 && +m[2] >= 9)); })(/^r(\d+)\.(\d+)$/.exec(R.stamp)), R.stamp);
       if (A.errs.length) ck('the answer page draws without an error', false, A.errs.join(' | '));
       await A.ctx.close();
     }

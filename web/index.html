@@ -1435,6 +1435,13 @@ body {
 .rec-name, .rec-cat, .rec-note, .tn-t1, .tn-t2, .tn-last, .tn-quote, .tn-fe-l1, .tn-ib-l1, .tn-wcard-t, .tn-chd-big { text-align: left; }
 #lib-results > div { gap: 0 !important; }
 .tn-filters { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+/* A switch that opens something must never sit at the end of a row that
+   scrolls sideways: there it is cut off at the edge, and so is the way to
+   close what it opened (v0.104.3, dan: Needs filing "no way back"). */
+.tn-lib-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 12px; }
+.tn-row-end { display: flex; align-items: center; gap: 8px; }
+.tn-row-end > .tn-hscroll { flex: 1; min-width: 0; }
+.tn-row-end > .filter-chip { flex: none; margin-bottom: 12px; }
 .tn-filters .filter-row-label { flex: none; }
 .tn-filters .filter-chip { flex: none; white-space: nowrap; }
 /* circles */
@@ -3038,7 +3045,7 @@ const NAME_PROMPT_FROM = Date.parse('2026-09-09T16:55:00Z');
 // The Trustnet business number, in one place: the invite join and the
 // sign-in both open WhatsApp with it.
 const TN_WA_NUMBER = '972587786049';
-const APP_VERSION = 'v0.104.2 · live';
+const APP_VERSION = 'v0.104.3 · live';
 (function(){ var e = document.getElementById('app-version-footer'); if (e) e.textContent = APP_VERSION; })();
 // The strip is the version marker now. Static "BETA" cannot break; the version
 // is driven by the constant so a bump can never silently stop showing.
@@ -3555,7 +3562,7 @@ function homeWaitingHtml(list) {
     + '<span class="tn-row-b"><b class="tn-wcard-t" dir="auto">' + (first ? esc(first) + ' is waiting for your answer' : 'A question is waiting for you') + '</b>'
     + '<span class="tn-t2">asked ' + esc(String(relDate(n.created_at)).toLowerCase()) + '</span></span></div>'
     + (n.body ? '<p class="tn-wait-q" dir="auto">\u201c' + esc(n.body) + '\u201d</p>' : '<div style="height:12px;"></div>')
-    + '<a class="tn-bigbtn" href="respond.html?t=' + esc(n.response_token) + '" target="_blank" rel="noopener">Answer' + (first ? ' ' + esc(first) : '') + '</a>'
+    + '<a class="tn-bigbtn" href="respond.html?t=' + esc(n.response_token) + '">Answer' + (first ? ' ' + esc(first) : '') + '</a>'
     // YOU MAY ALREADY HAVE THE ANSWER (v0.96.0). Typing out a place you
     // already keep, to someone who asked you for exactly that, was the whole
     // gap: the library IS the answer, and this sends it.
@@ -4944,8 +4951,11 @@ function renderInbox() {
     return '<button type="button" class="filter-chip' + (f === key ? ' active' : '') + '" data-action="inbox-filter" data-filter="' + key + '">'
       + label + (n ? '&nbsp;<span style="opacity:.6;font-size:12px;">' + n + '</span>' : '') + '</button>';
   };
-  const chips = '<div class="tn-hscroll tn-filters">'
+  // Refresh sits OUTSIDE the row that scrolls sideways: at its end it began
+  // at 394px of a 390px screen (v0.104.3).
+  const chips = '<div class="tn-row-end"><div class="tn-hscroll tn-filters">'
     + chip('all', 'All', 0) + chip('answers', 'Answers', nA) + chip('asks', 'Asked you', nQ) + chip('suggested', 'Suggested', sgs.length)
+    + '</div>'
     + '<button type="button" class="filter-chip" data-action="refresh-inbox" aria-label="Refresh">\u21bb</button>'
     + '</div>';
 
@@ -4992,7 +5002,7 @@ function renderInbox() {
         ? '<span class="tn-done">\u2713 Answered</span>'
         : (it.lapsed
             ? '<span class="tn-t2">This request has expired</span>'
-            : '<a class="btn btn-primary btn-sm" style="text-decoration:none;" href="respond.html?t=' + esc(it.token) + '" target="_blank" rel="noopener">Answer</a>'
+            : '<a class="btn btn-primary btn-sm" style="text-decoration:none;" href="respond.html?t=' + esc(it.token) + '">Answer</a>'
               + '<button class="btn btn-secondary btn-sm" data-action="answer-lib" data-token="' + esc(it.token) + '"'
               + ' data-question="' + esc(it.body || '') + '" data-who="' + esc(it.who || '') + '"'
               + ' data-when="' + esc(it.ts ? new Date(it.ts).toISOString() : '') + '">From Saved</button>');
@@ -5196,7 +5206,7 @@ function renderAnswerFromLibrary() {
       + (st.error ? 'The search did not answer (' + esc(st.error) + ').'
                   : 'Nothing you\u2019ve saved matches what ' + esc(who) + ' asked.') + '</p>'
       + '<a class="tn-bigbtn" style="margin-top:14px;" href="respond.html?t=' + esc(p.token || '')
-      + '" target="_blank" rel="noopener">Answer in your own words</a></div>';
+      + '">Answer in your own words</a></div>';
   }
   const n = sheetPicked(pairs).length;
   return '<div class="tn-home" style="max-width:640px;">' + head
@@ -5210,7 +5220,7 @@ function renderAnswerFromLibrary() {
     + '<p class="tn-t2" style="white-space:normal;margin-top:10px;">They arrive as your answers, each with your '
     + 'words, in ' + esc(who) + '\u2019s own answer sheet.</p>'
     + '<a class="tn-bigbtn alt" href="respond.html?t=' + esc(p.token || '')
-    + '" target="_blank" rel="noopener">Or answer in your own words</a>'
+    + '">Or answer in your own words</a>'
     + '</div>';
 }
 
@@ -7271,6 +7281,9 @@ function renderTriageTray() {
     + '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--warn-soft);">'
     + '<span style="font-size:11px;font-weight:700;color:var(--warn);letter-spacing:0.5px;">NEEDS FILING</span>'
     + '<span style="margin-left:auto;font-size:11px;color:var(--warn);">' + unfiled.length + ' saved without a circle</span>'
+    // Its own way out (v0.104.3): the tray had none, and the chip that
+    // opened it sat cut off at the end of a sideways-scrolling row.
+    + '<button type="button" class="btn btn-ghost btn-sm" data-action="toggle-lib-tray" style="color:var(--warn);font-weight:700;padding:2px 6px;">Done</button>'
     + '</div>' + rows + '</div>';
 }
 
@@ -7362,7 +7375,8 @@ function renderLibrary() {
   return '<div class="lib-wrap">'
     + searchBar
     + (trayOpen ? renderTriageTray() : '')
-    + filterBar.replace('@@LIBTAIL@@', trayToggle + moreToggle)
+    + filterBar.replace('@@LIBTAIL@@', '')
+    + ((trayToggle || moreToggle) ? '<div class="tn-lib-tools">' + trayToggle + moreToggle + '</div>' : '')
     + (moreOpen ? (catBar + renderCollectionsStrip()) : '')
     + '<div id="lib-sheetcta">' + libSheetCtaHtml() + '</div>'
     + '<div id="lib-count" style="font-size:12px;color:var(--muted);margin-bottom:16px;">' + libCountLabel(f) + '</div>'
@@ -8162,7 +8176,7 @@ function menuHtml() {
     + row('spark', 'Taste Match', 'data-action="menu-go" data-view="taste-match"', '<span class="tn-beta" style="margin-right:20px;">BETA</span>')
     + row('upload', 'Import a WhatsApp chat', 'data-action="menu-modal" data-modal="chat-import"')
     + row('gear', 'Settings', 'data-action="menu-go" data-view="settings"')
-    + '<a class="tn-mrow" href="privacy.html" target="_blank" rel="noopener">' + tnIcon('shield') + '<span>Privacy policy</span></a>'
+    + '<a class="tn-mrow" href="privacy.html">' + tnIcon('shield') + '<span>Privacy policy</span></a>'
     + row('logout', 'Sign out', 'data-action="menu-signout"')
     + '</div>'
     + '<div class="tn-menu-ver">' + esc(APP_VERSION) + '</div>'

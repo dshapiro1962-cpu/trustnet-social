@@ -241,7 +241,9 @@ button { color: inherit; }
      just the name. */
   .hero { background:var(--night); padding:22px 24px 16px; position:relative; overflow:hidden; }
   .hero svg { position:absolute; right:-70px; top:-34px; width:320px; height:230px; pointer-events:none; fill:none; }
-  .brand { position:relative; color:var(--on-night); font-weight:800; font-size:18px; }
+  .brand { position:relative; color:var(--on-night); font-weight:800; font-size:18px; text-decoration:none; }
+  /* r2.10: for someone signed in, the name is the way back into the app */
+  .brand.is-back { display:inline-block; padding:4px 14px 4px 10px; border-radius:999px; background:var(--band-fill); }
   .body { padding:28px 24px; }
   .ask { position:relative; background:var(--night); border-radius:0 0 28px 28px; margin:-28px -24px 24px; padding:8px 24px 26px; }
   .ask-from { font-size:14px; color:var(--on-night-2); margin-bottom:8px; }
@@ -301,7 +303,7 @@ button { color: inherit; }
 </head>
 <body>
 <div class="card">
-  <div class="hero"><svg viewBox="0 0 390 440" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="sk-l"><path d="M40 130 L96 92 L150 150 L210 118 L262 176 L330 132 L366 196"/><path d="M96 92 L120 40 M150 150 L118 222 L60 250 M262 176 L300 262 L250 318 M330 132 L352 70"/><path d="M118 222 L196 246 L250 318 M196 246 L210 118"/></g><circle class="sk-ring" cx="196" cy="226" r="92"/><g class="sk-rl"><path d="M196 246 L150 190 M196 246 L250 200 M196 246 L172 296 M196 246 L236 282"/></g><g class="sk-s"><circle cx="40" cy="130" r="3"/><circle cx="96" cy="92" r="4"/><circle cx="120" cy="40" r="2.5"/><circle cx="210" cy="118" r="3.5"/><circle cx="262" cy="176" r="3"/><circle cx="330" cy="132" r="4"/><circle cx="352" cy="70" r="2.5"/><circle cx="366" cy="196" r="3"/><circle cx="118" cy="222" r="3"/><circle cx="60" cy="250" r="2.5"/><circle cx="300" cy="262" r="3"/><circle cx="250" cy="318" r="3.5"/></g><circle class="sk-f1" cx="150" cy="190" r="9"/><circle class="sk-f2" cx="250" cy="200" r="9"/><circle class="sk-f3" cx="172" cy="296" r="9"/><circle class="sk-f4" cx="236" cy="282" r="9"/><circle class="sk-halo" cx="196" cy="246" r="20"/><circle class="sk-you" cx="196" cy="246" r="14"/></svg><span class="brand">Trustnet</span></div>
+  <div class="hero"><svg viewBox="0 0 390 440" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g class="sk-l"><path d="M40 130 L96 92 L150 150 L210 118 L262 176 L330 132 L366 196"/><path d="M96 92 L120 40 M150 150 L118 222 L60 250 M262 176 L300 262 L250 318 M330 132 L352 70"/><path d="M118 222 L196 246 L250 318 M196 246 L210 118"/></g><circle class="sk-ring" cx="196" cy="226" r="92"/><g class="sk-rl"><path d="M196 246 L150 190 M196 246 L250 200 M196 246 L172 296 M196 246 L236 282"/></g><g class="sk-s"><circle cx="40" cy="130" r="3"/><circle cx="96" cy="92" r="4"/><circle cx="120" cy="40" r="2.5"/><circle cx="210" cy="118" r="3.5"/><circle cx="262" cy="176" r="3"/><circle cx="330" cy="132" r="4"/><circle cx="352" cy="70" r="2.5"/><circle cx="366" cy="196" r="3"/><circle cx="118" cy="222" r="3"/><circle cx="60" cy="250" r="2.5"/><circle cx="300" cy="262" r="3"/><circle cx="250" cy="318" r="3.5"/></g><circle class="sk-f1" cx="150" cy="190" r="9"/><circle class="sk-f2" cx="250" cy="200" r="9"/><circle class="sk-f3" cx="172" cy="296" r="9"/><circle class="sk-f4" cx="236" cy="282" r="9"/><circle class="sk-halo" cx="196" cy="246" r="20"/><circle class="sk-you" cx="196" cy="246" r="14"/></svg><a class="brand" id="r-home">Trustnet</a></div>
   <div id="lib-debug" style="display:none;background:var(--field);border-bottom:1px dashed var(--line-strong);padding:8px 12px;font-size:10.5px;color:var(--ink-2);font-family:monospace;white-space:pre-wrap;direction:ltr;text-align:left;"></div>
 
   <div id="loading" class="state">
@@ -347,7 +349,7 @@ button { color: inherit; }
       </span>
     </label>
     <button id="submit-btn">Send recommendation</button>
-    <div style="font-size:9px;color:var(--muted);text-align:center;margin-top:10px;">r2.9</div>
+    <div style="font-size:9px;color:var(--muted);text-align:center;margin-top:10px;">r2.10</div>
   </div>
 
   <!-- Rich thank-you + conversion -->
@@ -394,7 +396,7 @@ window.TRUSTNET_CONFIG = {
 const CFG = window.TRUSTNET_CONFIG || {};
 const SUPABASE_FUNCTIONS_URL = CFG.FUNCTIONS_URL || window.TRUSTNET_FUNCTIONS_URL || "https://YOUR_PROJECT.supabase.co/functions/v1";
 const APP_URL = CFG.APP_URL || "https://trustnetsocial.com";
-const RESPOND_VERSION = "r2.9";
+const RESPOND_VERSION = "r2.10";
 const LIB_DEBUG = new URLSearchParams(location.search).get("debug") === "1";
 function dbg(line) {
   if (!LIB_DEBUG) return;
@@ -506,6 +508,28 @@ function tnMoveSessionToCookie() {
   } catch (e) {}
 }
 // ── END TN SESSION STORE ──────────────────────────────────────────────────
+// THE WAY BACK INTO THE APP (r2.10, v0.104.3). The app opened this page in a
+// window of its own, and someone answering from inside Trustnet had no way
+// back but "Get your own Trustnet". The app now opens it in the same window;
+// here, for a browser that is signed in, the name at the top reads
+// "‹ Trustnet" and goes BACK to where they came from (the Inbox, Home), or
+// to the app when the link was opened from WhatsApp. Someone answering from
+// WhatsApp who is not signed in sees the page as before. Checked in
+// every-control-sim. The same rule as the list page (collection-back-sim).
+function tnBackToApp(ev) {
+  var fromApp = false;
+  try { fromApp = history.length > 1 && !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (e) {}
+  if (fromApp) { ev.preventDefault(); history.back(); }
+}
+function tnShowWayBack() {
+  var home = document.getElementById('r-home');
+  if (!home || !readTnSession()) return;
+  home.href = '/';
+  home.classList.add('is-back');
+  home.textContent = '‹ Trustnet';
+  home.setAttribute('aria-label', 'Back to Trustnet');
+  home.addEventListener('click', tnBackToApp);
+}
 function readTnSession() {
   // The sign-in is in a cookie since v0.99.11 (TN SESSION STORE, above);
   // localStorage only holds one saved before that.
@@ -717,6 +741,8 @@ $("submit-btn").addEventListener("click", async () => {
           conv.innerHTML = '<div style="text-align:center;">'
             + '<a class="convert-btn" id="convert-btn" href="' + APP_URL + '">Back to Trustnet →</a>'
             + '</div>';
+          var cb = document.getElementById('convert-btn');
+          if (cb) cb.addEventListener('click', tnBackToApp);
         }
       }
       show("thanks-view");
@@ -744,6 +770,7 @@ $("submit-btn").addEventListener("click", async () => {
   }
 });
 
+tnShowWayBack();
 init();
 </script>
 </body>
