@@ -30,12 +30,18 @@ const writes = (rec, from) => rec.requests.slice(from).filter((q) => q.m !== 'GE
       if (await btn.count()) { await btn.click(); await page.waitForTimeout(800); }
       const w = writes(rec, n0);
       note(F, 'pressing Family files it (a write is sent)', w.length > 0, JSON.stringify(w.map((q) => q.m + ' ' + q.p.replace(/\?.*$/, '') + ' ' + JSON.stringify(q.body).slice(0, 80))));
-      const left = await page.evaluate(() => { const t = document.querySelector('[class*="triage"]'); return t ? t.innerText.replace(/\s+/g, ' ').slice(0, 120) : 'tray gone'; });
+      const left = await page.evaluate(() => { const t = document.getElementById('triage-tray'); return t ? t.innerText.replace(/\s+/g, ' ').slice(0, 120) : 'tray gone'; });
       note(F, 'the filed item leaves the tray', !/Mitzpe Ramon Inn[^·]*·[^]*Family/.test(left) || /1 saved/.test(left), left);
       const close = await page.evaluate(() => { const vis = (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.right <= innerWidth + 1 && r.left >= -1 && r.top < innerHeight && r.bottom > 0; };
-        const t = document.querySelector('[class*="triage"]'); const inTray = t ? [].filter.call(t.querySelectorAll('button, [data-action]'), (b) => /close|done|×|✕|hide/i.test(b.innerText + (b.getAttribute('data-action') || '') + (b.getAttribute('aria-label') || ''))) : [];
-        const chip = document.querySelector('[data-action="toggle-lib-tray"]'); return { trayHasClose: inTray.length > 0, chipFullyOnScreen: !!chip && vis(chip), chip: chip ? Math.round(chip.getBoundingClientRect().right) + ' of ' + innerWidth : 'none' }; });
-      note(F, 'there is a way to close the tray that you can see whole', close.trayHasClose || close.chipFullyOnScreen, JSON.stringify(close));
+        // The tray is #triage-tray. This read [class*="triage"] until 8 Nov
+        // and so never saw the tray's Done; it passed on the switch alone.
+        const t = document.getElementById('triage-tray'); const inTray = t ? [].filter.call(t.querySelectorAll('button, [data-action]'), (b) => /close|done|×|✕|hide/i.test(b.innerText + (b.getAttribute('data-action') || '') + (b.getAttribute('aria-label') || ''))) : [];
+        // .filter-chip: the tray's Done shares the action and comes first.
+        const chip = document.querySelector('.filter-chip[data-action="toggle-lib-tray"]'); return { trayHasClose: inTray.length > 0, closeWhole: inTray.some(vis), chipFullyOnScreen: !!chip && vis(chip), chip: chip ? Math.round(chip.getBoundingClientRect().right) + ' of ' + innerWidth : 'none' }; });
+      // The tray's OWN close is required: a long tray pushes the switch out of
+      // sight (every-control-sim found that), so the switch is not enough.
+      note(F, 'the tray has its own close, whole on screen', close.trayHasClose && close.closeWhole, JSON.stringify(close));
+      note(F, 'the switch that opened it is whole on screen', close.chipFullyOnScreen, JSON.stringify(close));
       await shot(page, 'needs_filing_after');
       await ctx.close();
     }

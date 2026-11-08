@@ -5,7 +5,12 @@ const fs = require('fs'), path = require('path');
 const REPO = path.join(__dirname, '..', '..');
 const playwright = require(REPO + '/e2e/node_modules/playwright');
 const ORIGIN = 'https://trustnetsocial.com';
-const version = (fs.readFileSync(REPO + '/web/index.html', 'utf8').match(/const APP_VERSION = '([^']+)'/) || [])[1];
+// AUDIT_INDEX=<file>: serve that file as the app in place of web/index.html,
+// to run a check against a baseline (pre-v0.104.3/index.html), where it must
+// FAIL. version.json then answers with ITS version, or the page would find
+// itself out of date and reload mid-run.
+const INDEX = process.env.AUDIT_INDEX ? path.resolve(process.env.AUDIT_INDEX) : path.join(REPO, 'web', 'index.html');
+const version = (fs.readFileSync(INDEX, 'utf8').match(/const APP_VERSION = '([^']+)'/) || [])[1];
 
 function seed(opts) {
   opts = opts || {};
@@ -56,10 +61,12 @@ async function openApp(browser, go, opts) {
     userAgent: opts.viewport ? undefined : 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/141.0 Mobile/15E148 Safari/604.1' });
   await ctx.addInitScript({ content: 'try{Object.defineProperty(navigator,"standalone",{get:function(){return true;}});}catch(e){}window.open=function(u){window.__opened=(window.__opened||[]).concat([String(u)]);return null;};window.confirm=function(){window.__confirmed=(window.__confirmed||0)+1;return !!window.__confirmYes;};' });
   const rec = { requests: [], errors: [], console: [] };
-  await ctx.route(ORIGIN + '/**', (r) => {
+  // LIVE=1: the pages come from the real site as Netlify serves them; only
+  // Supabase stays stubbed (no real account here, and so nothing written).
+  if (process.env.LIVE !== '1') await ctx.route(ORIGIN + '/**', (r) => {
     const p = decodeURIComponent(new URL(r.request().url()).pathname);
     if (p === '/version.json') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version }) });
-    const f = path.join(REPO, 'web', p === '/' ? 'index.html' : p.replace(/^\//, ''));
+    const f = (p === '/' || p === '/index.html') ? INDEX : path.join(REPO, 'web', p.replace(/^\//, ''));
     if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({ status: 404, body: '' });
     return r.fulfill({ status: 200, contentType: /\.html$/.test(f) ? 'text/html; charset=utf-8' : undefined, body: fs.readFileSync(f) });
   });

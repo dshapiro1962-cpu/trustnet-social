@@ -17,6 +17,17 @@ a freshly opened app, so one press can never leave state behind for the next.
 Results land here as `results-*.json` and pictures of anything flagged in
 `shots/` (both ignored by git). `ONLY=Saved node walk.js views` walks a subset.
 
+Two switches, for any of the scripts:
+
+- `LIVE=1` loads the pages from trustnetsocial.com as Netlify serves them.
+  Supabase stays stubbed, so no real account is used and nothing is written.
+  First run 8 Nov on v0.104.4: no errors, nothing cut off, 24 of 24 task steps.
+- `AUDIT_INDEX=<file>` serves that file as the app in place of
+  `web/index.html` (with a version.json that matches it), to run a check
+  against a baseline where it must fail:
+  `AUDIT_INDEX=../pre-v0.104.3/index.html node flows.js` fails the two
+  Needs filing way-out steps.
+
 `../every-control-sim.js` is the part of this fast enough for every push.
 
 ## Traps that made a false failure first
@@ -32,3 +43,11 @@ Results land here as `results-*.json` and pictures of anything flagged in
   press them.
 - A sheet opened directly can show a state the app never reaches (the invite
   link sheet's "Link not ready" exists only before the link does).
+- Fields folded behind "+ Rating and tags" or "+ Limit to a place" show as
+  covered to `typing.js`; a person opens the fold first.
+- `flows.js` looked for the tray by `[class*="triage"]`, but it is
+  `#triage-tray`, so for its first runs it never saw the tray's Done and
+  passed on the switch alone. Fixed, it then measured the Done as "the
+  switch": both carry `data-action="toggle-lib-tray"` and the Done comes
+  first. A selector that matches two things measures the first; the switch
+  is now `.filter-chip[...]`, and removing only the Done fails only the Done.
