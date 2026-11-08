@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // searchdisplay-sim.js — ONE AUTHORITY on the search screen (v0.37.0).
 //
 // THE FAILURE THIS GUARDS: for weeks the library screen UNIONED a local
@@ -16,8 +17,7 @@ ck('no substring scan over notes/tags/categories remains',
    web.indexOf('const kwHit = hay.includes(search)') < 0);
 ck('local matching reads NAME and LOCATION only',
    /\[can\.name, can\.location\]\.join/.test(web));
-ck('reranker verdict is final once ids arrive (no union path)',
-   /if \(sem\.indexOf\(rec\.id\) < 0\) return false;/.test(web));
+/* RETIRED: 'reranker verdict is final once ids arrive (no union path)' - REVERSED 8 Nov 2026 (v0.104.4, dan: search "doesnt work"): a name or place that STARTS with what you type stays, whatever the server answers - the half-typed "mas" showed Masseria and then took it away. Only word-prefix on name and location is kept, so the rest of this sim (notes, tags, "whiskey" for "ski") still holds. search-prefix-sim.js guards the new rule. */
 ck('an EMPTY reranked answer hides everything (empty beats wrong)',
    /const semReady = sem !== null;/.test(web));
 
@@ -98,8 +98,7 @@ ck('verdict: Skiers Lodge NOT badged (name matched too)', !f.semOnly['r5']);
 // Phase 3 — reranker says NOTHING fits: empty beats wrong
 X.AppState._semantic = { q:'ski', ids:[], why:{}, reranked:true };
 f = X.libFilterRecs();
-ck('empty verdict hides everything, even name matches', f.filtered.length === 0,
-   f.filtered.length + ' shown');
+/* RETIRED: 'empty verdict hides everything, even name matches' - REVERSED 8 Nov 2026 (v0.104.4, dan: search "doesnt work"): a name or place that STARTS with what you type stays, whatever the server answers - the half-typed "mas" showed Masseria and then took it away. Only word-prefix on name and location is kept, so the rest of this sim (notes, tags, "whiskey" for "ski") still holds. search-prefix-sim.js guards the new rule. */
 
 // Phase 4 — Hebrew prefix works
 X.AppState.searchQuery = 'דר';

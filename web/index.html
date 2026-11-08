@@ -3045,7 +3045,7 @@ const NAME_PROMPT_FROM = Date.parse('2026-09-09T16:55:00Z');
 // The Trustnet business number, in one place: the invite join and the
 // sign-in both open WhatsApp with it.
 const TN_WA_NUMBER = '972587786049';
-const APP_VERSION = 'v0.104.3 · live';
+const APP_VERSION = 'v0.104.4 · live';
 (function(){ var e = document.getElementById('app-version-footer'); if (e) e.textContent = APP_VERSION; })();
 // The strip is the version marker now. Static "BETA" cannot break; the version
 // is driven by the constant so a bump can never silently stop showing.
@@ -6182,8 +6182,14 @@ function libFilterRecs() {
       });
       const semReady = sem !== null;
       if (semReady) {
-        if (sem.indexOf(rec.id) < 0) return false;
-        if (!kwHit) semOnly[rec.id] = true;   // badge: found by meaning, not name
+        // A NAME YOU ARE TYPING NEVER VANISHES (v0.104.4). dan, 8 Nov: search
+        // "doesnt work" - "mas" showed Masseria Moroseta, then 0.6s later the
+        // server's verdict (its AI step: nothing fits a half word) took it
+        // away. The local arm is word-PREFIX on name and location only, so it
+        // cannot bring back what v0.37.0 shut out (notes, tags, "whiskey" for
+        // "ski"). The server's picks still come first, in its order.
+        if (sem.indexOf(rec.id) < 0 && !kwHit) return false;
+        if (sem.indexOf(rec.id) > -1 && !kwHit) semOnly[rec.id] = true;   // badge: found by meaning, not name
       } else if (!kwHit) {
         return false;
       }
@@ -11952,7 +11958,12 @@ document.addEventListener('input', function(e) {
         fnPost('search-library', { query: sq, limit: 12 }).then(function(r) {
           if ((AppState.searchQuery || '').trim().toLowerCase() === q) {
             AppState._semPending = false;
-            if (r && r.ids) {
+            // When its AI step FAILED (rerank_error), the server's list is not a
+            // verdict - an older server sent the top of the whole library then.
+            // Keep to what you typed matching (v0.104.4).
+            if (r && r.rerank_error) {
+              AppState._semantic = null;
+            } else if (r && r.ids) {
               var why = {};
               (r.items || []).forEach(function(it) { if (it.why) why[it.rec_id] = it.why; });
               AppState._semantic = { q: q, ids: r.ids, why: why, reranked: !!r.reranked };

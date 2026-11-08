@@ -113,9 +113,14 @@ Deno.serve(async (req: Request) => {
     rerankError = "rerank_exception: " + String(e).slice(0, 120);
   }
 
+  // When the rerank FAILS, only what literally matches comes back (kw_sim >= 0.9
+  // is the exact bonus: the query is in the catalogue text, or in the name).
+  // WAS the blended top-N - and the blend has no threshold, so a failed rerank
+  // answered every search with the top of the whole library, relevant or not
+  // (8 Nov 2026 audit, v0.104.4). The app shows its own name matches as well.
   let pick = order
     ? order.map((o) => ({ c: candidates[o.i], why: o.why }))
-    : candidates.slice(0, limit).map((c) => ({ c, why: "" })); // graceful: blended order
+    : candidates.filter((c) => Number(c.kw_sim) >= 0.9).slice(0, limit).map((c) => ({ c, why: "" }));
 
   // NEVER hand back a blank screen when the user typed the NAME of something
   // they actually have. That is the one case where an empty result is a bug
@@ -150,8 +155,17 @@ Deno.serve(async (req: Request) => {
       // Whole words both ways: "hakosem" finds "Hakosem Falafel", and
       // "hakosem falafel" still finds the row named "Hakosem". Padding is what
       // stops a canonical named "a" from answering every search.
-      return (" " + n + " ").includes(" " + q + " ")
-          || (" " + q + " ").includes(" " + n + " ");
+      if ((" " + n + " ").includes(" " + q + " ")
+          || (" " + q + " ").includes(" " + n + " ")) return true;
+      // The START of the words, as they are typed (v0.104.4): "mas" finds
+      // "Masseria Moroseta", "hako fal" finds "Hakosem Falafel". dan, 8 Nov:
+      // search "doesnt work" - a half-typed name showed, then vanished into
+      // No matches, because this net wanted whole words. Every typed word must
+      // begin a word of the name, and be 3 letters or more: one letter would
+      // open the net to everything.
+      const typed = q.split(" ").filter(Boolean);
+      const words = n.split(" ").filter(Boolean);
+      return typed.length > 0 && typed.every((t) => t.length >= 3 && words.some((w) => w.startsWith(t)));
     });
     if (named.length) {
       fellBack = true;
