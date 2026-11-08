@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // ═══════════════════════════════════════════════════════════════════════════
 // blinddelete-sim — a whole-array save may never delete, and a load that fails
 // may never look like an empty account.

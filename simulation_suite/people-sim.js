@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // people-sim.js — IDENTITY IS THE CONTACT, NEVER THE NAME (v0.43.0).
 //
 // THE BUG: members.circle_id is NOT NULL, so a member row belongs to ONE

@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // screens-sim.js — renders EVERY screen with realistic fixtures.
 // Checks per screen: renders without throwing, no duplicate DOM ids,
 // no undefined/NaN/[object Object] leakage.
@@ -67,7 +68,8 @@ check('inbox: collection_shared gets View list button', inboxHtml.includes('View
 
 // targeted: home must have exactly ONE ask affordance (the ask box), not two buttons
 const home = views['home']();
-const askButtons = (home.match(/data-view="query"/g) || []).length + (home.match(/data-action="home-ask-go"/g) || []).length;
+const askButtons = (home.match(/data-view="query"/g) || []).length + (home.match(/data-action="home-ask-go"/g) || []).length
+  + (home.match(/data-action="tn-go-query" data-mode="ask"/g) || []).length;   // the verb button since v0.95.1
 check('home: single ask affordance', askButtons === 1, askButtons + ' ask buttons');
 console.log('\nRESULT:', pass+' passed, '+fail+' failed');
 process.exit(fail?1:0);

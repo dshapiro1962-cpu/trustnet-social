@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // identity-sim.js — ONE ANSWER TO "WHO IS THIS PERSON?" (v0.64.0)
 //
 // dan: "how come we haven't solved the issue of the app using the email address

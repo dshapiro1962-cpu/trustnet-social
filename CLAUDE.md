@@ -461,6 +461,41 @@ Added 7 Nov:
   `signedIn = true` where it is declared disabled nothing, because the next
   line sets it again from the cookie
 
+Added 8 Nov, after the whole-app audit (dan: "test for every screen and
+function ... so we dont have to patch all the time"). The audit pressed every
+control on 18 screens and 20 sheets, each on a fresh app; none threw. Every
+fault it found was one kind - a way out missing, cut off, or in another
+window - and nothing in the suite had ever asked "can the person get back?".
+The audit's scripts are in `simulation_suite/audit/` (see its README); rerun
+them before calling the product done.
+
+- `every-control-sim.js` — **there is always a way out** (v0.104.3). Run it
+  before every push that touches `web/`: every screen and sheet opens without
+  an error and shows the tab bar, a back or a close; nothing pressable is cut
+  off at the edge; no switch that opens, closes or refreshes sits in a row
+  that scrolls sideways (Needs filing, More and the Inbox's refresh were all
+  cut off at the end of one); what a switch opens can be closed from what is
+  then on screen, and the Needs filing tray carries its own Done; from inside
+  the app our own pages never open a window of their own (Answer, Privacy);
+  the answer page shows a signed-in person "‹ Trustnet" and pressing it goes
+  BACK; the film opened from Help has a way back, and opened on its own (for a
+  recording) shows nothing extra. About two minutes. Baseline
+  `pre-v0.104.3/`; control fails 9 of 15. Seven sabotages, each caught - **one
+  first passed for a GOOD reason**: with the tray's Done removed, the Needs
+  filing switch, now whole in a row of its own, still closed it. A check that
+  the tray carries its own close was added, because a long tray pushes the
+  switch out of sight
+- `search-prefix-sim.js` — what you type in Saved's search does not vanish
+  (v0.104.4). The app showed names starting with what you typed, then took the
+  server's answer as final 0.6s later; the server's AI step could say nothing
+  fits a half-typed word and its name net wanted whole words, so "mas" showed
+  Masseria and then No matches; and a FAILED AI step sent the top of the whole
+  library. Section 1 runs the REAL pick and name net lifted from
+  `search-library/index.ts`; section 2 types into the REAL app with the
+  server answering three ways. The AI's own choices need its key (a Supabase
+  secret) and are not run here. Baseline `fn-pre-search-prefix/` +
+  `pre-v0.104.4/`
+
 Added 6 Oct:
 
 - `version-check-sim.js` — the app notices when it is out of date and replaces
@@ -523,6 +558,23 @@ and passes 38 of 38 run alone. `webhook-signature-sim.js` was added after the
 run and is green. **Count them before quoting a number.** This line said "26"
 for four days after the true figure had passed thirty.
 
+**Revived 8 Nov 2026.** The 55 sims that opened `/home/claude/...` had silently
+stopped testing anything, among them the guards for Needs filing (`tray-sim`),
+search (`search-sim`, `searchdisplay-sim`), edit and delete (`editdel-sim`) and
+every screen (`screens-sim`) - the things dan found broken on 7-8 Nov. Each now
+starts with `require('./home-claude-paths')`, which points the old addresses
+at today's files (and never lets a sim write into `web/`). Run as they stood,
+33 passed. Brought up to today where the SIM was out of date - version pins,
+form fields renamed, ids now required by `saveRecs`/`saveCanonicals`, a domain
+that moved - and never where the product was wrong: **51 run green, 4 retired**
+to `retired/` (`RETIRED.md` says what replaced each), and 21 single checks
+that asserted something dan later replaced are marked `RETIRED 8 Nov 2026` in
+place with the reason. Two traps from doing it: a retirement edit that counted
+brackets ran past a `)` inside a string and appended a whole file to itself;
+and a handler added to forgive one known error in a fake page swallowed a real
+one, so the sim stopped halfway and exited 0. **A sim that exits 0 must also
+have printed its result line** - check both.
+
 Eight were added
 10–19 Sep, and three of them run against the REAL database as role
 `authenticated` with RLS in force, in a transaction that is always rolled back:
@@ -549,8 +601,9 @@ and crops, so any phone check must render inside a 390px iframe, as this one
 does. And a probe injected into the page must never search `document.body` —
 its own source is in there.
 
-The other files in that directory do not run on this machine — 17 open a
-container path that does not exist here. It is 24 live sims inside an archive.
+The other files in that directory did not run on this machine until 8 Nov -
+they opened a container path that does not exist here. See "Revived 8 Nov
+2026" above: they run now, through `home-claude-paths.js`.
 
 **`core.autocrlf` is true on this machine.** A file a patch writes with LF comes
 back from the next checkout with CRLF, and any sim that slices source with

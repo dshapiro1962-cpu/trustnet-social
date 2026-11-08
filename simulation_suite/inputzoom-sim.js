@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // ═══════════════════════════════════════════════════════════════════════════
 // inputzoom-sim — no focusable text field may compute under 16px on touch.
 //

@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // provenance-sim.js — TWO COLUMNS MUST NOT BECOME ONE FIELD (v0.65.0)
 //
 // dany could not save ANYTHING. Meribel and Champoluc never reached the
@@ -33,8 +34,11 @@ ck('the member id is VALIDATED against members we hold',
 ck('saveRecs THROWS instead of returning quietly',
    /throw new Error\('saveRecs failed: '/.test(web));
 ck('...and every caller is guarded so none announces success over a failure',
-   (web.match(/try \{ await saveRecs\(\); \} catch \(e\) \{ return; \}/g) || []).length >= 10,
-   (web.match(/try \{ await saveRecs\(\); \} catch \(e\) \{ return; \}/g) || []).length + ' guarded');
+   // 8 Nov 2026: callers pass ids (saveRecs([id])) and some catch in their own
+   // way; the rule is that EVERY call sits inside a try.
+   // code only: a comment quotes `await saveRecs()` (the 25 Aug trap in CLAUDE.md)
+   (web.replace(/^\s*\/\/.*$/gm, '').match(/await saveRecs\(/g) || []).length >= 10 && (web.replace(/^\s*\/\/.*$/gm, '').match(/await saveRecs\(/g) || []).length === (web.replace(/^\s*\/\/.*$/gm, '').match(/try \{ await saveRecs\(/g) || []).length,
+   (web.replace(/^\s*\/\/.*$/gm, '').match(/try \{ await saveRecs\(/g) || []).length + ' guarded of ' + (web.replace(/^\s*\/\/.*$/gm, '').match(/await saveRecs\(/g) || []).length);
 ck('an account already stuck heals ON LOAD, with no console command',
    /SELF-HEALING/.test(web));
 
@@ -78,7 +82,7 @@ const S = ctx.__s;
     recommendedBy: 'dan-uid',       // what the OLD loader produced
     note: 'La Plagne offers a fantastic ski holiday experience.',
   }];
-  await S.saveRecs();
+  await S.saveRecs(['c543779c']);   // the ids to write: saveRecs refuses to guess since Aug
   const row = upserted && upserted[0];
   ck('BEHAVIOUR: another user\'s provenance NEVER reaches the members foreign key',
      !!row && row.recommended_by_member_id === null,
@@ -90,7 +94,7 @@ const S = ctx.__s;
   upserted = null;
   S.AppState.userRecs = [{ id: 'r2', canonicalId: 'c2',
     recommendedByMember: 'real-member-1', recommendedByUser: null, recommendedBy: 'real-member-1' }];
-  await S.saveRecs();
+  await S.saveRecs(['r2']);   // ids since Aug
   ck('BEHAVIOUR: a real member recommendation is preserved',
      upserted && upserted[0].recommended_by_member_id === 'real-member-1');
 
@@ -98,7 +102,7 @@ const S = ctx.__s;
   upserted = null;
   S.AppState.userRecs = [{ id: 'r3', canonicalId: 'c3',
     recommendedByMember: 'deleted-member-9', recommendedByUser: null, recommendedBy: 'deleted-member-9' }];
-  await S.saveRecs();
+  await S.saveRecs(['r3']);   // ids since Aug
   ck('BEHAVIOUR: a DELETED member is dropped, not written as a dangling key',
      upserted && upserted[0].recommended_by_member_id === null,
      upserted ? String(upserted[0].recommended_by_member_id) : 'no upsert');

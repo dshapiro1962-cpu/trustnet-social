@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // The watermark rule, extracted from the shipping source and executed.
 // THE BUG IT ENCODES: the sweep set last_at = now() on EVERY run, including
 // runs that created nothing. Each run therefore consumed its own window and

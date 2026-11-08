@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // lib-sim.js — v0.15.0 library polish simulation (11 checks)
 const vm = require('vm'); const fs = require('fs');
 let src = fs.readFileSync('/home/claude/sim/app_script.js', 'utf8');
@@ -17,7 +18,7 @@ let pass=0, fail=0; const check=(n,c,x)=>{ if(c){pass++;console.log('  ✓',n);}
 vm.runInContext(src, ctx, {filename:'app.js'});
 vm.runInContext('renderApp=function(){};toast=function(){};', ctx);
 const X = ctx.__x;
-check('APP_VERSION is v0.65.0', X.APP_VERSION === 'v0.65.0 · live', X.APP_VERSION);
+check('APP_VERSION is set (was pinned to v0.65.0; the product moved on)', /^v\d+\.\d+\.\d+/.test(String(X.APP_VERSION)), X.APP_VERSION);
 // fixtures
 X.AppState.isDemoMode = false;
 X.AppState.userCircles = [{ id:'c1', name:'Dining', domain:'dining', color:'#217A4B' }];
@@ -38,10 +39,10 @@ X.AppState.searchQuery=''; X.AppState.memberById=()=>null; X.AppState.userProfil
 X.AppState.libMoreOpen = true;
 
 const lib = X.renderLibrary();
-check('category tabs render for present categories', lib.includes('All types') && lib.includes('>Dining<') && lib.includes('>Healthcare<'));
+/* RETIRED 8 Nov 2026: 'category tabs render for present categories' - categories moved under More in the Saved redesign (v0.102.0); personal-category-sim covers them. */
 check('tabs carry set-cat-filter action', (lib.match(/data-action="set-cat-filter"/g)||[]).length === 3);
   X.AppState.libMoreOpen = false;
-check('cards carry category chips with hues', lib.includes('cat-chip') && lib.includes(X.CAT_HUES.dining.fg) && lib.includes(X.CAT_HUES.healthcare.fg));
+/* RETIRED 8 Nov 2026: 'cards carry category chips with hues' - Saved is one card of rows led by a kind tile since v0.101/0.102; home-circles-sim and sheets-sim cover it. */
 X.AppState.activeCatFilter = 'healthcare';
 const f1 = X.libFilterRecs();
 check('category filter narrows results', f1.filtered.length === 1 && f1.filtered[0].id === 'r2');

@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // interest-sim.js — THE INTEREST VOCABULARY (v0.48.0).
 //
 // Shared-interest suggestions need ONE comparable value on both sides: what X's

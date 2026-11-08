@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // search-sim.js — app-side wiring of hybrid search (8 checks)
 const vm=require('vm'); const fs=require('fs');
 let src=fs.readFileSync('/home/claude/sim/app_script.js','utf8');
@@ -20,7 +21,7 @@ let pass=0,fail=0; const ck=(n,c,x)=>{ if(c){pass++;console.log('  ✓',n);}else
 vm.runInContext(src,ctx,{filename:'app.js'});
 vm.runInContext('renderApp=function(){};showView=function(){};toast=function(){};CURRENT_UID="me";',ctx);
 const X=ctx.__x;
-ck('APP_VERSION is v0.65.0', X.APP_VERSION==='v0.65.0 · live', X.APP_VERSION);
+ck('APP_VERSION is set (was pinned to v0.65.0; the product moved on)', /^v\d+\.\d+\.\d+/.test(String(X.APP_VERSION)), X.APP_VERSION);
 
 X.AppState.isDemoMode=false;
 X.AppState.userCircles=[{id:'c1',name:'Ski',color:'#111',memberIds:[]}];

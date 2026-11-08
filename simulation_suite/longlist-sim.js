@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // longlist-sim.js — a circle with MANY members must still be fully reachable.
 // dan's question: "will the scroll work with a long list of circle members?"
 const vm=require('vm'); const fs=require('fs');

@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // grounding-sim.js — EVIDENCE BEFORE WRITING (v0.42.0).
 //
 // THE FAILURE: the librarian enriched the Hebrew food writer

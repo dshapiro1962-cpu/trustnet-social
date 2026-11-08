@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // schema-sim.js — the repo must be able to REBUILD the database (v0.40.0).
 //
 // THE GAP THIS CLOSES: migrations 0002–0009 were run in the Supabase dashboard

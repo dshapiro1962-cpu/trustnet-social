@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // seam-sim.js — ONE CONSTRUCTOR PER ENTITY (v0.60.0).
 //
 // THE SEAM AUDIT: every failure this week was one shape — a producer leaves a

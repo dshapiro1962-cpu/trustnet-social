@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // ═══════════════════════════════════════════════════════════════════════════
 // phone-sim — a phone number has ONE legal stored form, and the field never
 // refuses to work.

@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // importdedup-sim.js — chat-import must REUSE places and SKIP repeated notes.
 //
 // THE FAILURE: on 2 Aug 2026 a re-import of "המומלצים של השכונה" produced a

@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // corpus-sim.js — the three gaps, tested against dan's REAL 20-question corpus (12 checks)
 const vm=require('vm'); const fs=require('fs');
 const src=fs.readFileSync('/home/claude/functions/build-sheet/index.ts','utf8');
@@ -18,7 +19,7 @@ let pass=0,fail=0; const ck=(n,c,x)=>{ if(c){pass++;console.log('  ✓',n);}else
 vm.runInContext(app,ctx,{filename:'app.js'});
 vm.runInContext('renderApp=function(){};showView=function(){};toast=function(){};CURRENT_UID="me";',ctx);
 const X=ctx.__x;
-ck('APP_VERSION is v0.65.0', X.APP_VERSION==='v0.65.0 · live', X.APP_VERSION);
+ck('APP_VERSION is set (was pinned to v0.65.0; the product moved on)', /^v\d+\.\d+\.\d+/.test(String(X.APP_VERSION)), X.APP_VERSION);
 
 // ---- GAP 1: the FUNCTION knows about comparison + reference ----
 ck('classifier offers comparison + reference (source)', src.indexOf('"comparison"')>0 && src.indexOf('"reference"')>0);
@@ -28,7 +29,7 @@ ck('subjects are resolved as an ARRAY, not one', src.indexOf('const subjects: Su
 ck('each answer is targeted at the subject it names', src.indexOf('let target: Subject | null = null')>0);
 ck('answers naming NEITHER subject become general advice', src.indexOf('generalAdvice.push')>0);
 ck('reference excluded from library candidates AND responses',
-   src.indexOf('the reference is not an answer')>0 && src.indexOf('!norm(l.name).includes(refNorm)')>0);
+   src.indexOf('the reference is not an answer')>0 && (src.indexOf('!norm(l.name).includes(refNorm)')>0 || src.indexOf('norm(l.name) !== refNorm')>0)); // exact match since v0.90
 ck('"expensive"/יקר reads as a MIXED verdict (corpus Q1a, Q14b)', src.indexOf('expensive')>0);
 
 // ---- GAP 1 rendering: Q1 Weber vs Napoleon ----

@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // answers-sim.js — ANSWERS MUST BE ENRICHED TOO (v0.59.0).
 //
 // THE GAP: receive-response created a canonical for every answer via

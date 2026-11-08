@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // roundtrip-sim.js — DOES THE DATA SURVIVE A SAVE? (v0.46.0)
 //
 // THE FAILURE THIS SUITE EXISTS FOR:

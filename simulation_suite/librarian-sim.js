@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // librarian-sim.js — search-document construction + entity guard (14 checks)
 // The three pure helpers are mirrored here in JS; a DRIFT GUARD fails if the
 // TypeScript source stops matching, so this can never silently test a fiction.

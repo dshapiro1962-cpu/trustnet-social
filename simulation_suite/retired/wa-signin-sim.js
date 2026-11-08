@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // wa-signin-sim.js — WhatsApp identity + no-stale-data guarantees (18 checks)
 const vm=require('vm'); const fs=require('fs');
 const fnSrc=fs.readFileSync('/home/claude/functions/wa-signin/index.ts','utf8');
@@ -32,7 +33,7 @@ vm.runInContext('saveMembers=async function(){};saveCircles=async function(){};'
  +'toast=function(m,t){globalThis.__toasts.push([m,t||"ok"]);};CURRENT_UID="me";',ctx);
 ctx.__toasts=[]; ctx.__rpcImpl=async()=>({data:[]});
 const X=ctx.__x;
-ck('APP_VERSION is v0.65.0', X.APP_VERSION==='v0.65.0 · live', X.APP_VERSION);
+ck('APP_VERSION is set (was pinned to v0.65.0; the product moved on)', /^v\d+\.\d+\.\d+/.test(String(X.APP_VERSION)), X.APP_VERSION);
 
 // ── phone identity: app, function and SQL must agree on ONE canonical form ──
 function keyJs(raw){const d=String(raw||'').replace(/\D/g,'');return d.length>=9?d.slice(-9):d;}

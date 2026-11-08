@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // inviteui-sim.js — THE INVITATION MUST BE VISIBLE (v0.61.0).
 //
 // yuval tapped a WhatsApp invite from dan and got a login form asking for a

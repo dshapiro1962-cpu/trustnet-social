@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // interestui-sim.js — STAGE 1: what is this circle about? (v0.49.0)
 //
 // The owner's answer is the TRUTH. The 50%/3-item thresholds decide only

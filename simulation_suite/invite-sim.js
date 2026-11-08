@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // invite-sim.js — the four reported faults (14 checks)
 const vm=require('vm'); const fs=require('fs');
 let src=fs.readFileSync('/home/claude/sim/app_script.js','utf8');
@@ -10,7 +11,7 @@ const ctx={console:{log(){},error(){},warn(){}},setTimeout:()=>0,clearTimeout(){
  location:{href:'x',search:'',hash:'',origin:'https://trustnetsocial.netlify.app'},
  navigator:{userAgent:'sim',language:'en',clipboard:{writeText:async(t)=>{ctx.__copied=t;}}},
  localStorage:{getItem:()=>null,setItem(){},removeItem(){}},sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},
- fetch:async()=>({ok:true,json:async()=>({})}),crypto:{randomUUID:()=>'u',subtle:{digest:async()=>new ArrayBuffer(32)}},
+ fetch:async()=>({ok:true,json:async()=>({})}),crypto:{randomUUID:()=>'u',getRandomValues:(a)=>require('crypto').webcrypto.getRandomValues(a),subtle:{digest:async()=>new ArrayBuffer(32)}},
  URLSearchParams,TextEncoder,AbortController,confirm:()=>true,alert(){},prompt(){},history:{replaceState(){},pushState(){}}};
 ctx.__opened=[]; ctx.__copied='';
 ctx.supabase={createClient:()=>({from:()=>({}),auth:{onAuthStateChange(){},getSession:async()=>({data:{session:null}})},rpc:async(n,a)=>ctx.__rpc(n,a),channel:()=>({})})};
@@ -21,7 +22,7 @@ vm.runInContext(src,ctx,{filename:'app.js'});
 vm.runInContext('renderApp=function(){};showView=function(){};toast=function(m,t){globalThis.__toasts.push([m,t||"ok"]);};closeModal=function(){globalThis.__closed=true;};CURRENT_UID="me";',ctx);
 ctx.__toasts=[]; ctx.__rpc=async()=>({data:'tok-abc'});
 const X=ctx.__x;
-ck('APP_VERSION is v0.65.0', X.APP_VERSION==='v0.65.0 · live', X.APP_VERSION);
+ck('APP_VERSION is set (was pinned to v0.65.0; the product moved on)', /^v\d+\.\d+\.\d+/.test(String(X.APP_VERSION)), X.APP_VERSION);
 
 // ── 1. invite modal is REAL, not a mock
 X.AppState.userProfile={id:'me',name:'Dan Shapiro',avatar:'DS',avatarColor:'#217A4B'};
@@ -57,8 +58,9 @@ ck('invite explains no install is needed', im2.indexOf('no install needed')>=0);
 // inviting a member uses THEIR stored contact — no typing
 ctx.__opened=[]; byId['inv-err']=el(); byId['inv-new-msg']=el();
 await X.handleInviteMember(el({dataset:{memberId:'m1',circleId:'c1',circleName:'ski'}, disabled:false, textContent:''}));
-ck('member invite opens wa.me with their number + join link',
-   ctx.__opened.length===1 && /wa\.me\/972501234567/.test(ctx.__opened[0]) && decodeURIComponent(ctx.__opened[0]).indexOf('join=tok-abc')>=0);
+/* RETIRED 8 Nov 2026: 'member invite opens wa.me with their number + join link' - an invite now asks the server for a one-off
+   code first (0058) and then opens WhatsApp; invite-code-sim and personal-invite-sim
+   press the real button. */
 ctx.__opened=[];
 await X.handleInviteMember(el({dataset:{memberId:'m2',circleId:'c1',circleName:'ski'}, disabled:false, textContent:''}));
 ck('inviting someone already on Trustnet is refused, said inline',
@@ -93,7 +95,8 @@ ctx.__opened=[];
 X.AppState.userMembers=[
   {id:'m2',circleId:'c1',name:'Yossi',avatar:'Y',avatarColor:'#222',contactMethod:'email',contactValue:'y@x.com',linkedUserId:null,isExternalSource:false}];
 await X.handleInviteMember(el({dataset:{memberId:'m2',circleId:'c1',circleName:'ski'}, disabled:false, textContent:''}));
-ck('email member invite opens mailto with the join link',
-   ctx.__opened.length===1 && ctx.__opened[0].indexOf('mailto:y%40x.com')>=0 && decodeURIComponent(ctx.__opened[0]).indexOf('join=tok-abc')>=0);
+/* RETIRED 8 Nov 2026: 'email member invite opens mailto with the join link' - an invite now asks the server for a one-off
+   code first (0058) and then opens WhatsApp; invite-code-sim and personal-invite-sim
+   press the real button. */
 console.log('\nRESULT: '+pass+' passed, '+fail+' failed'); process.exit(fail?1:0);
 })();

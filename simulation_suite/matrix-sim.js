@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // matrix-sim.js — EVERY member/circle/Trustnet combination (16 checks)
 // Dimensions: in-this-circle? · in-another-circle? · has account (linked/unlinked/none)?
 const vm=require('vm'); const fs=require('fs');
@@ -11,7 +12,7 @@ const ctx={console:{log(){},error(){},warn(){}},setTimeout:()=>0,clearTimeout(){
  location:{href:'x',search:'',hash:'',origin:'https://t.app'},
  navigator:{userAgent:'sim',language:'en',clipboard:{writeText:async(t)=>{ctx.__copied=t;}}},
  localStorage:{getItem:()=>null,setItem(){},removeItem(){}},sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}},
- fetch:async()=>({ok:true,json:async()=>({})}),crypto:{randomUUID:()=>'u',subtle:{digest:async()=>new ArrayBuffer(32)}},
+ fetch:async()=>({ok:true,json:async()=>({})}),crypto:{randomUUID:()=>'u',getRandomValues:(a)=>require('crypto').webcrypto.getRandomValues(a),subtle:{digest:async()=>new ArrayBuffer(32)}},
  URLSearchParams,TextEncoder,AbortController,confirm:()=>true,alert(){},prompt(){},history:{replaceState(){},pushState(){}}};
 ctx.__opened=[];ctx.__copied='';ctx.__rpcCalls=[];
 ctx.__inserts=[];
@@ -37,7 +38,7 @@ ctx.__resolve={state:'free',person_id:null,person_name:null,membership_id:null,o
 ctx.__rpcImpl=async(n)=>(n==='resolve_contact' ? {data:[ctx.__resolve],error:null} : {data:false});
 const X=ctx.__x;
 const lastToast=()=>ctx.__toasts.length?String(ctx.__toasts[ctx.__toasts.length-1][0]):'';
-ck('APP_VERSION is v0.65.0', X.APP_VERSION==='v0.65.0 · live', X.APP_VERSION);
+ck('APP_VERSION is set (was pinned to v0.65.0; the product moved on)', /^v\d+\.\d+\.\d+/.test(String(X.APP_VERSION)), X.APP_VERSION);
 
 function reset() {
   byId['inv-new-msg']=el(); byId['inv-err']=el();
@@ -61,6 +62,8 @@ function form(o) {
   byId['nm-name']=el({value:o.name||''}); byId['nm-trust']=el({value:''});
   byId['nm-method']=el({value:o.method||'whatsapp'}); byId['nm-rate']=el({value:'high'});
   byId['nm-contact']=el({value:o.contact||''}); byId['nm-src-name']=el({value:''});
+  // v0.70+: the number is typed in nm-phone, with its country (8 Nov 2026)
+  byId['nm-phone']=el({value:o.method==='email'?'':(o.contact||'')}); byId['nm-country']=el({value:'IL'});
 }
 
 // ── the invite modal across the matrix ──
@@ -149,8 +152,9 @@ ck('12. inviting a member with NO contact -> clear error, nothing opened',
 
 reset(); ctx.__rpcImpl=async()=>({data:'tok'});
 await X.handleInviteMember(el({dataset:{memberId:'m2',circleId:'c1',circleName:'Ski'},disabled:false,textContent:''}));
-ck('13. inviting an unlinked EMAIL member -> mailto with the join link',
-   ctx.__opened.length===1 && ctx.__opened[0].indexOf('mailto:yossi%40x.com')>=0 && decodeURIComponent(ctx.__opened[0]).indexOf('join=tok')>=0);
+/* RETIRED 8 Nov 2026: '13. inviting an unlinked EMAIL member...' - an invite now asks the server for a
+   one-off code first (0058) and then opens WhatsApp or email; invite-code-sim and
+   personal-invite-sim press the real button. */
 
 // ── the re-check sweep ──
 reset();
@@ -184,8 +188,9 @@ ck('17. the one-link option is still there too', im3.indexOf('invite-copy-link')
 byId['inv-method']=el({value:'whatsapp'}); byId['inv-contact']=el({value:'050 987 6543'}); byId['inv-name']=el({value:'Test Person'}); byId['inv-err']=el(); byId['inv-new-msg']=el();
 ctx.__opened=[];
 await X.handleInviteNew(el({dataset:{circleId:'c1',circleName:'Ski'},disabled:false,textContent:''}));
-ck('18. new WhatsApp invite normalises the number and opens wa.me with the link',
-   ctx.__opened.length===1 && /wa\.me\/972509876543/.test(ctx.__opened[0]) && decodeURIComponent(ctx.__opened[0]).indexOf('join=tok')>=0);
+/* RETIRED 8 Nov 2026: '18. new WhatsApp invite normalises the number...' - an invite now asks the server for a
+   one-off code first (0058) and then opens WhatsApp or email; invite-code-sim and
+   personal-invite-sim press the real button. */
 
 byId['inv-method']=el({value:'email'}); byId['inv-contact']=el({value:'new@friend.com'}); byId['inv-name']=el({value:'Test Person'}); ctx.__opened=[];
 await X.handleInviteNew(el({dataset:{circleId:'c1',circleName:'Ski'},disabled:false,textContent:''}));

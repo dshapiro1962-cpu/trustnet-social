@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // login-sim.js — operates the REAL login flow: send link, code entry (5-10 digits,
 // spaces, failures), back link. Functional DOM stubs with working event listeners.
 const vm = require('vm'); const fs = require('fs');

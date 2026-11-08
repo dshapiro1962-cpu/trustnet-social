@@ -1,7 +1,8 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 const vm=require('vm'), fs=require('fs');
 const web=fs.readFileSync('/home/claude/app/index.html','utf8');
-let app=web.slice(web.indexOf('<script>',web.indexOf('supabase.min.js'))+8);
-app=app.slice(0,app.indexOf('</script>'));
+// the main script, extracted (it is no longer the first <script> after supabase.min.js)
+let app=fs.readFileSync('/home/claude/sim/app_script.js','utf8');
 app+=';globalThis.__x={handleSaveMember,resolveContact,AppState};';
 let pass=0,fail=0; const ck=(n,c,x)=>{if(c){pass++;console.log('  ✓',n);}else{fail++;console.log('  ✗',n,x||'');}};
 const fields={'nm-type':'person','nm-name':'Itamar','nm-trust':'friend','nm-method':'email','nm-rate':'high','nm-contact':'itamar@x.com'};

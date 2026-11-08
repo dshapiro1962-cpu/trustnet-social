@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // addsearch-sim.js — THE ADD-MEMBER SEARCH (v0.63.1).
 //
 // dan: "I finish typing a name in the add member dialog box and nothing

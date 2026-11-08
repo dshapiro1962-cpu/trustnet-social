@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // collections-loaded-sim.js — EVERY COLLECTION A CONSUMER READS MUST BE LOADED.
 //
 // THE BUG (v0.61.1): suggestionCardHtml and handleAcceptSuggestion both did

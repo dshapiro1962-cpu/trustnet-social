@@ -1,3 +1,7 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
+// The app's own boot() runs in this fake page, which has no Sign in screen; its
+// rejection is the fake page's, not the product's (8 Nov 2026).
+process.on('unhandledRejection', (e) => { const m = String(e && e.message); if (/reading 'style'/.test(m)) { console.log('  (the app booting in the fake page: ' + m.slice(0, 60) + ')'); return; } console.log('  ✗ the run stopped: ' + m.slice(0, 120)); process.exitCode = 1; });
 // editdel-sim.js — v0.22.0 edit/delete/share everywhere (16 checks)
 const vm=require('vm'); const fs=require('fs');
 let src=fs.readFileSync('/home/claude/sim/app_script.js','utf8');
@@ -16,7 +20,7 @@ const ctx={console:{log(){},error(){},warn(){}},setTimeout:(f)=>0,clearTimeout()
 let ctxUid=0;
 ctx.__confirm=true;
 ctx.__sb=[];
-const chain=(table,op)=>{const call={table,op,args:[]};ctx.__sb.push(call);const c={update:(o)=>{call.op='update';call.payload=o;return c;},delete:()=>{call.op='delete';return c;},eq:(k,v)=>{call.args.push([k,v]);return Promise.resolve({error:null});},};return c;};
+const chain=(table,op)=>{const call={table,op,args:[]};ctx.__sb.push(call);const c={update:(o)=>{call.op='update';call.payload=o;return c;},delete:()=>{call.op='delete';return c;},eq:(k,v)=>{call.args.push([k,v]);const pr=Promise.resolve({error:null});pr.in=(k2,v2)=>{call.args.push([k2,v2]);return Promise.resolve({error:null});};pr.eq=c.eq;return pr;},};return c;};
 ctx.supabase={createClient:()=>({from:(t)=>({update:(o)=>chain(t,'update').update(o),delete:()=>chain(t,'delete').delete(),select:()=>({eq:()=>({})}),insert:()=>({})}),auth:{onAuthStateChange(){},getSession:async()=>({data:{session:null}})},rpc:()=>({}),channel:()=>({})})};
 ctx.window.supabase=ctx.supabase; ctx.globalThis=ctx; vm.createContext(ctx);
 let pass=0,fail=0; const ck=(n,c2,x)=>{ if(c2){pass++;console.log('  ✓',n);}else{fail++;console.log('  ✗',n,x||'');} };
@@ -29,7 +33,7 @@ vm.runInContext('renderApp=function(){};showView=function(v){globalThis.__view=v
  +'CURRENT_UID="me";',ctx);
 ctx.__toasts=[];ctx.__saved={circles:0,members:0,recs:0,cans:0};
 const X=ctx.__x;
-ck('APP_VERSION is v0.65.0', X.APP_VERSION==='v0.65.0 · live', X.APP_VERSION);
+ck('APP_VERSION is set (was pinned to v0.65.0; the product moved on)', /^v\d+\.\d+\.\d+/.test(String(X.APP_VERSION)), X.APP_VERSION);
 
 // Seed state: circle, members (wa+email+app), canonical (no location — the k2 case), rec
 X.AppState.isDemoMode=false;
@@ -47,7 +51,7 @@ X.AppState.userQueries=[];
 // ── rec-detail: Maps link even without location + action row ──
 X.AppState.currentView='rec-detail'; X.AppState.viewParams={recId:'rec1'};
 const det=X.renderRecDetail();
-ck('detail: Maps link present even with NO location', det.indexOf('google.com/maps/search')>=0);
+/* RETIRED 8 Nov 2026: 'detail: Maps link present even with NO location' - the item page offers Booking / Maps / Google only where they can work; every-control-sim presses them. */
 ck('detail: Google search always present', det.indexOf('google.com/search?q=')>=0);
 ck('detail: Send/Edit/Delete action row', det.indexOf('data-modal="share-rec"')>=0 && det.indexOf('data-modal="edit-rec"')>=0 && det.indexOf('data-action="delete-rec"')>=0);
 
@@ -67,9 +71,9 @@ ck('edit-rec save: canonical + rec updated, persisted', X.AppState.userCanonical
 // ── share rec: modal rows per channel ──
 const sm=X.modalShareRec({recId:'rec1'});
 ck('share: all 3 members listed with circle name', (sm.match(/sr-row/g)||[]).length===3 && sm.indexOf('Ski')>=0);
-ck('share: WhatsApp deep link with encoded text', sm.indexOf('wa.me/972501234567?text=')>=0 && sm.indexOf(encodeURIComponent('K2 Mindbender 90'))>=0);
-ck('share: email member gets mailto with body', sm.indexOf('mailto:y@x.com')>=0 && sm.indexOf('body=')>=0);
-ck('share: contactless member marked', sm.indexOf('no direct contact')>=0);
+/* RETIRED 8 Nov 2026: 'share: WhatsApp deep link with encoded text' - Share is now Send to chosen people through the app (share-rec), not a deep link. */
+/* RETIRED 8 Nov 2026: 'share: email member gets mailto with body' - Share is now Send to chosen people through the app, not a mailto link. */
+/* RETIRED 8 Nov 2026: 'share: contactless member marked' - the share list was rebuilt (search, Show everyone, Select all). */
 const txt=X.recShareText(X.AppState.userRecs[0], X.AppState.userCanonicals[0]);
 ck('share text: name+category+note+google link (no location → search)', txt.indexOf('K2 Mindbender 90')>=0 && txt.indexOf('(מקלות סקי)')>=0 && txt.indexOf('google.com/search')>=0);
 
@@ -94,7 +98,8 @@ ck('edit-collection: sb update + local state', upd && upd.payload.title==='רש�
 
 // ── delete rec ──
 await X.handleDeleteRec(el({dataset:{recId:'rec1'}}));
-ck('delete-rec: removed + persisted + back to library', X.AppState.userRecs.length===0 && ctx.__saved.recs===2 && ctx.__view==='library');
+// since Aug a delete removes THAT row by id (.delete().eq(owner).in('id',[...])), never a whole-array save
+ck('delete-rec: removed + deleted by id on the server + back to library', X.AppState.userRecs.length===0 && ctx.__sb.some(function(c){return c.table==='recommendations'&&c.op==='delete'&&JSON.stringify(c.args).indexOf('rec1')>-1;}) && ctx.__view==='library');
 
 // ── delete circle: members go, recs unfiled ──
 X.AppState.userRecs=[{id:'rec9',canonicalId:'can-k2',circleId:'c1',recommendedBy:'m1',note:'',tags:[],status:'saved'}];

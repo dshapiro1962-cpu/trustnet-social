@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // suggestions-sim.js — THE QUEUE (v0.51.0).
 //
 // THE FEATURE: X is already in a circle of mine. He answers a query in ANY

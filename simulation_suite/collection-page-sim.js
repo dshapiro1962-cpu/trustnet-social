@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // collection-page-sim.js — the public collection.html script under stubs (7 checks)
 const vm = require('vm'); const fs = require('fs');
 const html = fs.readFileSync('/home/claude/collections/web/collection.html', 'utf8');

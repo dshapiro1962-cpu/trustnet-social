@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // staleness-sim.js — NEVER DECIDE IDENTITY FROM STALE MEMORY (v0.47.0).
 //
 // THE FAILURE: modalInvite is SYNCHRONOUS and bucketed purely from

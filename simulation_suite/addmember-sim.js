@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // addmember-sim.js — SEARCH FIRST, CONTACT DECIDES (v0.45.0).
 //
 // THE MESS dan REPORTED: added shapiro (already on Trustnet) -> app said it

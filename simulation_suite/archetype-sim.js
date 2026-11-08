@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // archetype-sim.js — build-sheet v4 logic: sentence guard (10 checks)
 const fs=require('fs');
 const src=fs.readFileSync('/home/claude/functions/build-sheet/index.ts','utf8');

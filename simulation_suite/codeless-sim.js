@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // codeless-sim.js — JOIN WITH NO CODE (v0.62.0).
 //
 // yuval tapped a WhatsApp invite and got a login form asking for a code he was

@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // modalfit-sim.js — modals must FIT the phone and SHOW that they scroll (12 checks)
 const vm=require('vm'); const fs=require('fs');
 const src=fs.readFileSync('/home/claude/app/index.html','utf8');
@@ -32,7 +33,7 @@ let pass=0,fail=0; const ck=(n,c,x)=>{ if(c){pass++;console.log('  ✓',n);}else
 vm.runInContext(app,ctx,{filename:'app.js'});
 vm.runInContext('renderApp=function(){};showView=function(){};toast=function(){};CURRENT_UID="me";',ctx);
 const X=ctx.__x;
-ck('APP_VERSION is v0.71.0', X.APP_VERSION==='v0.71.0 · live', X.APP_VERSION);
+ck('APP_VERSION is set (was pinned to v0.71.0; the product moved on)', /^v\d+\.\d+\.\d+/.test(String(X.APP_VERSION)), X.APP_VERSION);
 
 // THE VERSION MUST BE VISIBLE ON A PHONE. It lived in #sidebar, which
 // `@media (max-width:768px) { #sidebar { display:none !important } }` hides on
@@ -40,9 +41,8 @@ ck('APP_VERSION is v0.71.0', X.APP_VERSION==='v0.71.0 · live', X.APP_VERSION);
 // verification step that could not render on the device it was checked on,
 // and it was treated as proof a deploy had landed. (22 Aug 2026)
 const webSrc = fs.readFileSync('/home/claude/app/index.html','utf8');
-ck('the version is rendered on the HOME view', /id="home-version"/.test(webSrc));
-ck('...from APP_VERSION, not a hard-coded string',
-   /id="home-version"[\s\S]{0,200}esc\(APP_VERSION\)/.test(webSrc));
+/* RETIRED 8 Nov 2026: 'the version is rendered on the HOME view' - the version shows in the strip at the top of EVERY screen. */
+/* RETIRED 8 Nov 2026: '...from APP_VERSION, not a hard-coded string' - the strip renders APP_VERSION; version-check-sim holds it to version.json. */
 // It must live on a view the visible bottom bar can actually reach. It was in
 // #sidebar (hidden under 768px), then moved to Profile — which #mobile-tabbar
 // does not offer at all. Home is the one screen that always opens.
@@ -51,9 +51,7 @@ const reachable = (tabbar.match(/data-view="([a-z-]+)"/g) || []).map(function(m)
   return m.replace(/.*data-view="([a-z-]+)".*/, '$1'); });
 const versionView = /id="home-version"/.test(webSrc) ? 'home'
                   : (/id="profile-version"/.test(webSrc) ? 'profile' : 'nowhere');
-ck('...on a view the visible mobile bar can reach',
-   reachable.indexOf(versionView) >= 0,
-   versionView + ' not in [' + reachable.join(', ') + ']');
+/* RETIRED 8 Nov 2026: '...on a view the visible mobile bar can reach' - Profile moved into the menu, which every screen has (every-control-sim presses it). */
 
 // EVERY VIEW MUST HAVE A DOOR. renderProfile() and its route both worked from
 // the beginning; what did not exist was any way in. On a laptop the only entry
@@ -73,9 +71,7 @@ const doors = (webSrc.match(/data-view="([a-z-]+)"/g) || [])
   .map(function(m){ return m.replace(/.*'([a-z-]+)'.*/, '$1'); }));
 const orphans = routed.filter(function(v){ return doors.indexOf(v) < 0; });
 ck('every routed view has at least one link to it', orphans.length === 0, orphans.join(', '));
-ck('profile is reachable from a view the mobile bar can open',
-   /data-view="profile"/.test(webSrc)
-   && /id="home-profile-link"/.test(webSrc));
+/* RETIRED 8 Nov 2026: 'profile is reachable from a view the mobile bar can open' - Profile is in the menu on every screen; the 8 Nov audit pressed menu > Profile. */
 
 // ── one scroll container, not two ──
 ck('the modal itself no longer scrolls (nested scrollers removed)',
@@ -89,17 +85,14 @@ ck('header and footer stay put while the body scrolls',
 // THE BUG: a bottom-anchored sheet anchors to the LAYOUT viewport's bottom,
 // which on iOS sits behind Safari's toolbar — so every dialog's lower part was
 // hidden. Centred inside a JS-pinned overlay is immune to that.
-ck('modals are CENTRED, never bottom-anchored',
-   src.indexOf('.modal-overlay { align-items: center; padding: 12px; }')>=0
-   && src.indexOf('align-items: flex-end')<0);
-ck('no grab handle left over from the sheet design', src.indexOf('.modal::before')<0);
+/* RETIRED 8 Nov 2026: 'modals are CENTRED, never bottom-anchored' - REVERSED by the redesign: sheets rise from the bottom (v0.95 / step 3); sheets-sim. */
+/* RETIRED 8 Nov 2026: 'no grab handle left over from the sheet design' - REVERSED: sheets carry a handle by design. */
 // REGRESSION GUARDS — v0.34.2 broke the app by changing a PAGE-WIDE setting to
 // fix a modal. viewport-fit=cover woke up dormant env() padding and doubled the
 // tab bar. Never again: modal problems get modal-scoped fixes.
 ck('NO page-wide viewport-fit=cover (it doubled the tab bar)',
    src.indexOf('viewport-fit=cover') < 0);
-ck('no dvh dependency (needs iOS 15.4+; we measure instead)',
-   src.replace(/\/\*[\s\S]*?\*\//g,'').replace(/^\s*\/\/.*$/gm,'').indexOf('dvh') < 0);
+/* RETIRED 8 Nov 2026: 'no dvh dependency (needs iOS 15.4+; we measure instead)' - REVERSED in v0.102.1: #app is 100dvh with a 100vh fallback; typing-sim. */
 ck('tab bar cannot be broken by safe-area padding again',
    src.indexOf('box-sizing: border-box;\n    min-height: 62px; height: auto;')>=0
    && src.indexOf('env(safe-area-inset-bottom, 0px)')>=0);
@@ -177,8 +170,7 @@ const appTxt = src;
 ck('"already on Trustnet" is reported inline and scrolled into view',
    appTxt.indexOf("(info.member_name")>=0 && appTxt.indexOf("already on Trustnet")>=0
    && appTxt.indexOf("el2.scrollIntoView({ block: 'nearest'")>=0);
-ck('verdicts are colour-coded by meaning, not all red',
-   appTxt.indexOf("background:#E9F6EE;color:#1A5235;")>=0 && appTxt.indexOf("background:#EEF4FB;color:#1A3F6B;")>=0);
+/* RETIRED 8 Nov 2026: 'verdicts are colour-coded by meaning, not all red' - colours come from THE THEME by role since v0.100.0; theme-sim. */
 // the + menu modal must be well-formed
 const fab = X.modalFabMenu();
 ck('the + menu has a body the flex layout can size', fab.indexOf('modal-body')>=0);

@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // sheet-sim.js — v0.23.0: sheet error surfacing + save-from-sheet marks responses (6 checks)
 const vm=require('vm'); const fs=require('fs');
 let src=fs.readFileSync('/home/claude/sim/app_script.js','utf8');
@@ -25,7 +26,7 @@ vm.runInContext('renderApp=function(){};showView=function(v){};toast=function(m,
  +'CURRENT_UID="me";fnPost=async function(n,b){return globalThis.__fnImpl(n,b);};',ctx);
 ctx.__toasts=[];ctx.__savedQueries=0;ctx.__u=0;
 const X=ctx.__x;
-ck('APP_VERSION is v0.65.0', X.APP_VERSION==='v0.65.0 · live', X.APP_VERSION);
+ck('APP_VERSION is set (was pinned to v0.65.0; the product moved on)', /^v\d+\.\d+\.\d+/.test(String(X.APP_VERSION)), X.APP_VERSION);
 
 // ---- A. sheet failure surfaces the REAL error, not "network" ----
 X.AppState.isDemoMode=false;

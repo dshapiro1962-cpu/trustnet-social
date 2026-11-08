@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // chatimport-sim.js — WA export parser (real שיכון fixture), scan flow, review, save (14 checks)
 const vm=require('vm'); const fs=require('fs');
 let src=fs.readFileSync('/home/claude/sim/app_script.js','utf8');
@@ -24,7 +25,7 @@ vm.runInContext('renderApp=function(){};showView=function(v){globalThis.__view=v
  +'CURRENT_UID="me";loadUserData=async function(){globalThis.__reloaded=true;};',ctx);
 ctx.__toasts=[];ctx.__fn=[];ctx.__qsa={};
 const X=ctx.__x;
-ck('APP_VERSION is v0.65.0', X.APP_VERSION==='v0.65.0 · live', X.APP_VERSION);
+ck('APP_VERSION is set (was pinned to v0.65.0; the product moved on)', /^v\d+\.\d+\.\d+/.test(String(X.APP_VERSION)), X.APP_VERSION);
 
 // ---- PARSER vs the REAL שיכון export ----
 const fixture = fs.readFileSync('/home/claude/sim/shikun_fixture.txt','utf8');

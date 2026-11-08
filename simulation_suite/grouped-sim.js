@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // grouped-sim.js — ONE CARD PER PLACE (v0.38.0).
 //
 // dan's case, verbatim: Silverton answered three questions from three circles

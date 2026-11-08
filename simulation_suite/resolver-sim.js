@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // resolver-sim.js — IDENTITY LOOKUP MUST NOT LIE (v0.44.0).
 //
 // THE FAILURE: link_member_to_existing_user queried auth.users.phone — A COLUMN

@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // tray-sim.js — v0.14.0 triage tray simulation (12 checks)
 const vm = require('vm');
 const fs = require('fs');
@@ -57,7 +58,7 @@ const check = (n, c, x) => { if (c) { pass++; console.log('  ✓', n); } else { 
   ctx.__toasts = toasts;
   const X = ctx.__x;
 
-  check('APP_VERSION is v0.65.0', X.APP_VERSION === 'v0.65.0 · live', X.APP_VERSION);
+  check('APP_VERSION is set (was pinned to v0.65.0; the product moved on)', /^v\d+\.\d+\.\d+/.test(String(X.APP_VERSION)), X.APP_VERSION);
 
   // fixtures
   X.AppState.isDemoMode = false;

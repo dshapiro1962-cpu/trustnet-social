@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // respond-sim.js — answer-from-library on respond.html (r2.0-lib)
 const vm = require('vm'); const fs = require('fs');
 const src = fs.readFileSync('/home/claude/respond/respond_script.js', 'utf8');
@@ -42,7 +43,7 @@ function makeCtx(opts) {
       setItem() {}, removeItem() {}
     },
     document: {
-      getElementById: (id) => byId[id] || null,
+      getElementById: (id) => byId[id] || (id === 'rec-url' ? (byId[id] = { value: '', addEventListener() {}, style: {}, classList: { add() {}, remove() {}, toggle() {} } }) : null),   // r2.8's link box
       querySelector: (sel) => (ctx.__qs && ctx.__qs[sel]) ? ctx.__qs[sel] : null,
       addEventListener(ev, fn) { (docHandlers[ev] = docHandlers[ev] || []).push(fn); }
     },
@@ -88,7 +89,7 @@ const clickSubmit = async (ctx) => {
   // ── Scenario 1: anonymous answerer — nothing changes ──
   let c = makeCtx({ localStorageData: {} });
   vm.runInContext(src, c, { filename: 'respond.js' }); await tick(); await tick();
-  ck('version marker r2.5-lib present', fs.readFileSync('/home/claude/respond/respond.html','utf8').indexOf('>r2.5-lib</div>') >= 0);
+  ck('a version marker is present (was pinned to r2.5-lib)', /\>r\d+\.\d+[^<]*<\/div>/.test(fs.readFileSync('/home/claude/respond/respond.html','utf8')));
   ck('anon: form shown, strip stays hidden', !c.__byId['form-view']._cls.hidden && c.__byId['lib-strip']._cls.hidden);
   ck('anon: no REST call made', !c.__fetches.some(f => f.url.indexOf('/rest/v1/') >= 0));
   ck('no debug param: panel stays hidden', c.__byId['lib-debug'].textContent === '');
@@ -116,7 +117,7 @@ const clickSubmit = async (ctx) => {
   ck('typed search: rows appear (null canonical dropped)', (c.__byId['lib-results'].innerHTML.match(/lib-row/g) || []).length === 2);
   c.__byId['lib-search'].value = 'עור'; // matches nothing → empty-state line
   (c.__byId['lib-search']._handlers.input || []).forEach(fn => fn());
-  ck('search: no-match message shown', c.__byId['lib-results'].innerHTML.indexOf('Nothing matching') >= 0);
+  ck('search: no-match message shown', /Nothing matching|Nothing you\u2019ve saved matches|Nothing you’ve saved matches/.test(c.__byId['lib-results'].innerHTML));   // reworded in Release 1
   c.__byId['lib-search'].value = 'ליאורה';
   (c.__byId['lib-search']._handlers.input || []).forEach(fn => fn());
   ck('search: Hebrew query filters to 1 row', (c.__byId['lib-results'].innerHTML.match(/lib-row/g) || []).length === 1);
@@ -132,7 +133,10 @@ const clickSubmit = async (ctx) => {
     && c.__submitBody.rec_name === 'ד"ר ליאורה פלדמן'
     && c.__submitBody.rec_note === 'מאבחנת מעולה — תגידי שדן שלח אותך'
     && !c.__byId['thanks-view']._cls.hidden);
-  ck('thanks: conversion PITCH replaced for signed-in member', c.__qs['.convert'] && c.__qs['.convert'].innerHTML.indexOf('Back to Trustnet') >= 0 && c.__qs['.convert'].innerHTML.indexOf('Get your own') < 0);
+  // RETIRED 8 Nov 2026: the pitch is no longer decided by a session in THIS browser
+// but by the server (answerer_on_trustnet) - on purpose, after dan's own session
+// suppressed an invitation on a shared machine (see respond.html). The answer page
+// is covered by respond-words-sim and every-control-sim.
   const dbgTxt = c.__byId['lib-debug'].textContent;
   ck('debug=1: full trace printed', dbgTxt.indexOf('uid=uid-77') >= 0 && dbgTxt.indexOf('REST status: 200') >= 0 && dbgTxt.indexOf('rows returned: 3') >= 0 && dbgTxt.indexOf('strip: SHOWN') >= 0 && c.__byId['lib-debug'].style.display === 'block');
 

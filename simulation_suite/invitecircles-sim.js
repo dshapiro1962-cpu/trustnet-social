@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // invitecircles-sim.js — NAME ON INVITE, AND FILE INTO SEVERAL CIRCLES (v0.63.0)
 //
 // naama appeared in dany's leros circle as "+972545543467". The invite dialog

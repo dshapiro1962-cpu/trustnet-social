@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // enrichment-sim.js — ONE enrichment path, or the catalogue rots again.
 //
 // HISTORY THIS GUARDS AGAINST: classify-rec and the librarian both owned

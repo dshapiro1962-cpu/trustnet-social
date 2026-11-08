@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // columns-sim.js — NEVER ASK FOR A COLUMN THAT DOES NOT EXIST (v0.57.0).
 //
 // THE BUG: suggest-sweep did

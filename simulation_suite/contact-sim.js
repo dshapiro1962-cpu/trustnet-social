@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // contact-sim.js — a recommendation you cannot act on is not a recommendation.
 //
 // THE FAILURE: canonicals had google_url, website_url, linkedin_url and NO

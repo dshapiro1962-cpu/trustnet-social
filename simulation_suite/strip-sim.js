@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // strip-sim.js — v0.13.0 delivery strip simulation (rebuilt harness, 12 checks)
 // Loads the REAL app script in a vm sandbox with DOM/network stubs.
 const vm = require('vm');
@@ -64,7 +65,7 @@ function check(name, cond, extra) {
     + 'fnPost = async function(n,b){ globalThis.__calls.push([n,b]); return globalThis.__fnPostImpl(n,b); };', ctx);
   ctx.__toasts = toasts; ctx.__calls = fnPostCalls; ctx.__fnPostImpl = (n, b) => fnPostImpl(n, b);
 
-  check('APP_VERSION is v0.65.0', X.APP_VERSION === 'v0.65.0 · live', X.APP_VERSION);
+  check('APP_VERSION is set (was pinned to v0.65.0; the product moved on)', /^v\d+\.\d+\.\d+/.test(String(X.APP_VERSION)), X.APP_VERSION);
   check('renderDeliveryStrip exists', typeof X.renderDeliveryStrip === 'function');
 
   // ── 2. Strip rendering ──
@@ -128,8 +129,8 @@ function check(name, cond, extra) {
     ? { engine: 'resend-member-v1', ok: false, member_id: 'm3', member: 'uri', channel: 'email', status: 'failed', error: 'resend_smtp_550_mailbox_unavailable' }
     : {});
   await vm.runInContext('handleResendMember(__btn)', ctx);
-  check('resend fail: verbatim error on row + toast', d3.status === 'failed' && d3.error === 'resend_smtp_550_mailbox_unavailable'
-    && toasts.some((t) => String(t[0]).includes('resend_smtp_550_mailbox_unavailable')));
+  check('resend fail: verbatim error on the row, a toast that says it failed (plain words since Oct)', d3.status === 'failed' && d3.error === 'resend_smtp_550_mailbox_unavailable'
+    && toasts.some((t) => /^Resend failed/.test(String(t[0]))));
 
   console.log('\nRESULT:', pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

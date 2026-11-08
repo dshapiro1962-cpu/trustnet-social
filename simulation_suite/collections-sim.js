@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // collections-sim.js — collections strip, create modal + handler, copy link, import flow (12 checks)
 const vm=require('vm'); const fs=require('fs');
 let src=fs.readFileSync('/home/claude/sim/app_script.js','utf8');
@@ -38,7 +39,7 @@ vm.runInContext('renderApp=function(){};toast=function(m,t){globalThis.__toasts.
  +'CURRENT_UID="me";loadUserData=async function(){globalThis.__reloaded=true;};',ctx);
 ctx.__toasts=[];ctx.__fn=[];ctx.__fnImpl=async()=>({});
 const X=ctx.__x;
-ck('APP_VERSION is v0.65.0', X.APP_VERSION==='v0.65.0 · live', X.APP_VERSION);
+ck('APP_VERSION is set (was pinned to v0.65.0; the product moved on)', /^v\d+\.\d+\.\d+/.test(String(X.APP_VERSION)), X.APP_VERSION);
 X.AppState.isDemoMode=false;
 X.AppState.userProfile={id:'me',name:'dan'};
 X.AppState.userCollections=[{id:'cl1',token:'tok123',title:'My Tel Aviv doctors',description:'',recIds:['r1','r2']}];
@@ -76,7 +77,7 @@ ck('create: modal closed + toast', ctx.__closed===true && ctx.__toasts.some(t=>S
 // copy link
 ctx.__copied='';
 await X.handleCopyCollectionLink(el({dataset:{token:'tok123'}}));
-ck('copy link: clipboard gets full URL', ctx.__copied==='https://trustnetsocial.netlify.app/collection.html?t=tok123');
+ck('copy link: clipboard gets full URL', ctx.__copied==='https://trustnetsocial.com/collection.html?t=tok123' /* was .netlify.app: the site moved */);
 // import flow
 ctx.__fnImpl=async()=>({engine:'save-collection-v1',ok:true,imported:3,skipped:1,curator:'Rina'});
 ctx.localStorage.setItem('tn_collection_token','tokZZZ');
@@ -120,6 +121,8 @@ ck('send: button flips to close', sbtn.dataset.action==='close-modal');
 ck('send: dual doorway rendered (In-app ✓ beside channel)', (results.match(/In-app \u2713/g)||[]).length===2);
 ck('send: external links reuse one named tab', results.includes('target="tn_ext"') && !results.includes('target="_blank"'));
 const strip2=X.renderCollectionsStrip();
-ck('strip: View reuses the named tab too', strip2.includes('target="tn_ext"'));
+// REVERSED 7 Nov 2026 (v0.104.2): View opens the list in THIS window, with a way
+// back on the list page (collection-back-sim). A window of its own had no way back.
+ck('strip: View opens the list in this window (v0.104.2)', !strip2.includes('target="tn_ext"'));
 console.log('\nRESULT:', pass+' passed, '+fail+' failed'); process.exit(fail?1:0);
 })();

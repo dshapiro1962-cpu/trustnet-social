@@ -1,3 +1,4 @@
+require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // onb-sim.js — v0.16.0 onboarding simulation (10 checks)
 const vm = require('vm'); const fs = require('fs');
 let src = fs.readFileSync('/home/claude/sim/app_script.js', 'utf8');
@@ -17,7 +18,7 @@ let pass=0, fail=0; const check=(n,c,x)=>{ if(c){pass++;console.log('  ✓',n);}
 vm.runInContext(src, ctx, {filename:'app.js'});
 vm.runInContext('renderApp=function(){};toast=function(){};', ctx);
 const X = ctx.__x;
-check('APP_VERSION is v0.65.0', X.APP_VERSION === 'v0.65.0 · live', X.APP_VERSION);
+check('APP_VERSION is set (was pinned to v0.65.0; the product moved on)', /^v\d+\.\d+\.\d+/.test(String(X.APP_VERSION)), X.APP_VERSION);
 // brand-new user
 X.AppState.isDemoMode = false;
 X.AppState.userProfile = { id:'me', name:'dan shapiro' };
