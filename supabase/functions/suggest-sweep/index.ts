@@ -238,7 +238,7 @@ Deno.serve(async (req) => {
   // is the same conflation that made a crashed identity lookup read as "not a
   // user". Every drop-out is now counted and every error is returned.
   const why = { no_kind: 0, not_a_member: 0, own_item: 0, no_interest_match: 0,
-                wrong_place: 0, already_in_library: 0, insert_failed: 0 };
+                wrong_place: 0, already_in_library: 0, already_suggested: 0, insert_failed: 0 };
 
   // A CIRCLE WITH A PLACE ONLY TAKES THINGS FROM THERE (0048).
   //
@@ -349,14 +349,27 @@ Deno.serve(async (req) => {
       continue;
     }
     if (dbgName && String(r.canonical_id) === String(dbg.canonical_id)) dbg.reached_insert = true;
-    // onConflict does nothing: a dismissal must STAY dismissed.
+    // ALREADY SUGGESTED IS NOT A FAILURE (11 Nov 2026). The comment here said
+    // "onConflict does nothing" and the code did a plain insert, so a person
+    // who had already been offered this item - pending, dismissed or saved -
+    // raised suggestions_user_canonical_uniq, was counted as insert_failed, and
+    // held the watermark. It had not moved since 21 Sep: every run re-read
+    // everything since then, and two thirds of the runs outlasted pg_net's 5s.
+    // ON CONFLICT DO NOTHING keeps a dismissal dismissed and answers with no
+    // row; only a REAL error still counts, and still holds the watermark.
+    // watermark-sim re-implemented the rule and never tried a duplicate;
+    // sweep-duplicate-sim runs this file.
     if (dryRun) { created++; continue; }   // would have created; writes nothing
-    const { error } = await admin.from("suggestions").insert(r);
+    const { data: put, error } = await admin.from("suggestions")
+      .upsert(r, { onConflict: "user_id,canonical_id", ignoreDuplicates: true })
+      .select("id");
     if (error) {
       // NEVER silent. An insert that fails must be visible, or a broken feature
       // looks exactly like a feature with nothing to do.
       why.insert_failed++;
       if (errors.length < 5) errors.push(String(error.message ?? error).slice(0, 200));
+    } else if (!put || !put.length) {
+      why.already_suggested++;
     } else { created++; }
   }
 

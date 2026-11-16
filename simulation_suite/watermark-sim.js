@@ -1,5 +1,9 @@
 require('./home-claude-paths'); // written in the old container: point /home/claude at today's files
 // The watermark rule, extracted from the shipping source and executed.
+// LIMIT, found 11 Nov 2026: "extracted" means RE-WRITTEN below, not run. This
+// stayed green for seven weeks while the live watermark was stuck, because it
+// never offers the rule a suggestion that already exists. sweep-duplicate-sim.js
+// runs the real file; keep this for the rule's properties only.
 // THE BUG IT ENCODES: the sweep set last_at = now() on EVERY run, including
 // runs that created nothing. Each run therefore consumed its own window and
 // erased the evidence — five separate diagnoses chased a target the code kept
