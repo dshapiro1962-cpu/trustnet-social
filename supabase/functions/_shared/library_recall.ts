@@ -37,7 +37,7 @@
 //
 // Secrets: OPENAI_API_KEY (the caller passes it; without it this returns []).
 // ============================================================================
-import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import type { SupabaseClient } from "jsr:@supabase/supabase-js@2.119.0";
 
 export interface LibraryHit {
   rec_id: string;

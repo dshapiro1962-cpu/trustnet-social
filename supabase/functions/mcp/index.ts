@@ -28,7 +28,7 @@
 // Secrets: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY,
 //          PUBLIC_BASE_URL (for the confirm link)
 // ============================================================================
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.0";
 import { adminClient, json, err, handleOptions, sha256 } from "../_shared/utils.ts";
 
 const ENGINE = "mcp-v1";

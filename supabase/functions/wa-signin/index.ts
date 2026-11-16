@@ -17,7 +17,7 @@
 // Secrets: WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, SUPABASE_SERVICE_ROLE_KEY
 // ============================================================================
 import { json, err, handleOptions, phoneKey, toE164 } from "../_shared/utils.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.0";
 
 // A dedicated admin client with session persistence OFF. The shared
 // adminClient() is fine elsewhere, but this function MINTS sessions — a client

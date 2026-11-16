@@ -2,7 +2,7 @@
 // Shared utilities for all Trustnet Edge Functions
 // Deno runtime. Imported by each function via relative path.
 // ============================================================================
-import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.119.0";
 
 export const CORS = {
   "Access-Control-Allow-Origin": "*",

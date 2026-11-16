@@ -19,7 +19,7 @@
 // Deploy with --no-verify-jwt: the caller is a signed-out page.
 // Secrets: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
 // ============================================================================
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.0";
 import { adminClient, json, err, handleOptions } from "../_shared/utils.ts";
 
 const ENGINE = "connector-confirm-v2";

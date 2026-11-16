@@ -55,7 +55,9 @@ finish its own work.
   deploy the changed function by hand - `supabase functions deploy <fn>
   --project-ref kgsdtfrcyjrxeyqqxoic --use-api` (plus `--no-verify-jwt` for
   the functions `config.toml` lists) - then `supabase functions download` it
-  and diff against git. Moving to v3 is a deliberate change: its flags first,
+  and diff against git. **First exercised 16 Nov 08:03 UTC: all 23 functions
+  redeployed in about 70 seconds, `suggest-sweep` downloaded back identical to
+  git.** Moving to v3 is a deliberate change: its flags first,
   then the pin.
 - **Workflow results ARE readable without `gh`**: the repo is public, so
   `curl https://api.github.com/repos/dshapiro1962-cpu/trustnet-social/actions/workflows/e2e.yml/runs`
@@ -146,7 +148,11 @@ Hard constraints, learned from breakages:
   (index, connect, confirm: `@2.119.0` since v0.104.1). Never `@2`: that is
   "the newest 2.x", and 2.119.0 changed sign-out the day it was released
   (4 Nov), with no change of ours. To upgrade, change the number on all
-  three and run `signout-sim.js` and `session-cookie-sim.js`
+  three and run `signout-sim.js` and `session-cookie-sim.js`.
+  **The server functions load the SAME exact version** (16 Nov): every
+  esm.sh / jsr: reference under `supabase/functions/` and the `deno.json`
+  import map. Upgrade pages and server together; `functions-pin-sim.js`
+  fails if they differ or anything says `@2`
 
 Extract and check the script:
 
@@ -545,6 +551,10 @@ Added 11 Nov, the known-broken list (dan: "do the known broken list"):
   applied in the order they appear. `--without=0062` is its sabotage;
   `--with=NNNN` dry-runs any migration that changes functions (0063, which
   dropped the retired functions' halves, was checked that way 16 Nov)
+- `functions-pin-sim.js` (16 Nov) — every supabase-js reference in the server
+  functions names one exact version, the pages' own. STRUCTURAL ONLY, and
+  says so (no Deno here). `--old` reads the files at `a999153` (all `@2`) and
+  fails 3; `--sabotage` puts one file back to `@2` and fails 2
 - `known-broken-sim.js` — v0.104.5, the REAL app signed in (session set, then
   reloaded so the real boot runs): a declined circle given a custom interest,
   your own number in Add friend, `link_me` on open, the WhatsApp sheet's
@@ -769,9 +779,13 @@ fixed on 24 Aug, guarded by `unchecked-writes-sim.js`. What remains:
 **11 Nov 2026, dan: "do the known broken list".** Items 1, 2, 3, 5, 7, 11 and 12
 are fixed below (5 on 16 Nov). The same pass
 found a hole that was on no list: **0060**, see "Added 11 Nov" under Testing.
-Migrations 0060, 0061 and 0062 were applied that day (0063 on 16 Nov); the sweep function and
-v0.104.5 are in the commit and go live with its push (check
-`supabase functions list` updated_at and `/version.json`).
+Migrations 0060, 0061 and 0062 were applied that day (0063 on 16 Nov). The
+sweep function and v0.104.5 went live with the push of 16 Nov 08:03 UTC
+(`a999153`): the site showed v0.104.5 at 08:03:55, all 23 functions were
+redeployed, the public E2E passed, and the sweep's 08:05 run moved its
+watermark from 21 Sep to 8 Nov, counting 2 existing suggestions as
+`already_suggested`. dan has still to sign in once with WhatsApp to see the
+server path after 0060.
 
 1. ~~A circle can be `declined` and `confirmed` at once.~~ **Fixed 11 Nov
    (v0.104.5)**: adding a custom interest deletes the circle's decline first.
@@ -868,12 +882,13 @@ v0.104.5 are in the commit and go live with its push (check
    is a "connect WhatsApp to this account" step, not built.
 14. **`web/hs-test/` is temporary** — the home-screen and WhatsApp-hop test
    pages. Remove once Android testing is done.
-15. **The edge functions load `supabase-js@2` unpinned**
-   (`esm.sh/@supabase/supabase-js@2`, four files, `_shared/utils.ts` among
-   them), so every push to `supabase/functions/` rebuilds every function on
-   whatever 2.x is newest that day. The pages are pinned for exactly this
-   reason (2.119.0 changed sign-out the day it came out). Found 11 Nov; not
-   changed without dan's go.
+15. ~~The edge functions load `supabase-js@2` unpinned.~~ **Pinned 16 Nov**
+   (dan: "Pin supabase-js in the server functions to 2.119.0"): four esm.sh
+   imports, the jsr: type import in `_shared/library_recall.ts`, and the
+   `deno.json` import map. The push of 16 Nov 08:03 had already built every
+   function on 2.119.0, because that was npm's newest that day; the pin changes
+   nothing that runs, and stops the next push moving silently. Guard
+   `functions-pin-sim.js`.
 16. **`codeless-sim.js` prints "37 passed, 7 failed" and exits 0**, so the 8 Nov
    revival counted it green. Its seven failing checks read today's
    complete-join and webhook and look for code since restructured. Its check
