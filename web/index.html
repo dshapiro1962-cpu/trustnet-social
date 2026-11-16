@@ -2409,6 +2409,10 @@ async function loadUserData() {
   AppState.userProfile = prof.data ? { id: prof.data.id, name: prof.data.name, avatar: prof.data.avatar,
     avatarColor: tnColour(prof.data.avatar_color), bio: prof.data.bio || '', location: prof.data.location || '',
     shareByDefault: prof.data.share_by_default !== false,
+    // The number the SERVER put on this account (0057; the account holder
+    // cannot write it). Read since v0.104.5 so "That's your own number" can
+    // fire - it never could (Known broken #7). saveProfile never writes it.
+    phone: prof.data.phone || '',
     email: prof.data.email || '', joinedDate: prof.data.joined_date } : null;
   if (!AppState.userProfile) { AppState.userCircles=[];AppState.userMembers=[];AppState.userRecs=[];AppState.userCanonicals=[];AppState.userQueries=[]; return; }
 
@@ -3045,7 +3049,7 @@ const NAME_PROMPT_FROM = Date.parse('2026-09-09T16:55:00Z');
 // The Trustnet business number, in one place: the invite join and the
 // sign-in both open WhatsApp with it.
 const TN_WA_NUMBER = '972587786049';
-const APP_VERSION = 'v0.104.4 · live';
+const APP_VERSION = 'v0.104.5 · live';
 (function(){ var e = document.getElementById('app-version-footer'); if (e) e.textContent = APP_VERSION; })();
 // The strip is the version marker now. Static "BETA" cannot break; the version
 // is driven by the constant so a bump can never silently stop showing.
@@ -6455,9 +6459,9 @@ function countryOptions(selectedIso) {
 // now have one.
 //
 // NO GUESSING AT THE COUNTRY. The obvious idea is to default to the signed-in
-// user's own country, and the client does not know it: AppState.userProfile
-// carries no phone (loadUserData does not select one) and AppState._authPhone
-// is read in one place and written in none. Deriving it from navigator.language
+// user's own country. Until v0.104.5 the client did not know it; it now reads
+// userProfile.phone (for the own-number guard), and using that number's
+// country as the default here is a separate decision, not taken. Deriving it from navigator.language
 // would say US for the many Israeli phones set to English. Guessing is what
 // broke this in the first place, so the default stays Israel and the PICKER is
 // the thing that fixes it - visible, and the user's own answer.
@@ -9538,7 +9542,9 @@ function modalHomeScreen() {
       + '<div class="modal-header"><div class="modal-title">Open Trustnet in your browser</div>'
       + '<button class="modal-close" data-action="close-modal">\u00d7</button></div>'
       + '<div class="modal-body">'
-      + '<p class="tn-t2" style="white-space:normal;">You are reading this inside WhatsApp, which cannot keep Trustnet on your home screen. One step first, and you stay signed in.</p>'
+      // Not "you stay signed in" (Known broken #12): Chrome is a separate app
+      // with its own sign-in, so it asks once. v0.104.5.
+      + '<p class="tn-t2" style="white-space:normal;">You are reading this inside WhatsApp, which cannot keep Trustnet on your home screen. One step first: open it in Chrome. Chrome is a separate app, so it will ask you to sign in once more.</p>'
       + route('In WhatsApp', 'Tap ' + key('\u22ef') + ' at the top right', 'Choose <b>Open in Chrome</b>')
       + '<p class="tn-a2-note">Then add it from there \u2014 this step ticks itself once you open Trustnet from the icon.</p>'
       + '<button type="button" class="tn-a2-out" data-action="a2hs-skip">I can\u2019t do this \u2014 carry on</button>'
@@ -10183,6 +10189,13 @@ async function handleAddCustomInterest(btn) {
     const ok = confirm('"' + label + '" will match things described as:\n\n'
       + r.terms.join(', ') + '\n\nUse this?');
     if (!ok) { if (msg) msg.textContent = 'Not added.'; btn.disabled = false; return; }
+    // A CIRCLE THAT GETS AN INTEREST IS NO LONGER DECLINED (v0.104.5). This
+    // inserted beside the '_none' row a decline leaves, so a circle could be
+    // declined and confirmed at once (Known broken #1). handleSetInterests
+    // clears everything first; this clears only the decline.
+    const undecline = await sb.from('circle_interests').delete()
+      .eq('circle_id', cid).eq('source', 'declined');
+    if (undecline.error) throw new Error(undecline.error.message);
     const ins = await sb.from('circle_interests').insert({
       circle_id: cid, owner_id: CURRENT_UID, interest: label,
       source: 'confirmed', is_custom: true, terms: r.terms });
@@ -10473,7 +10486,9 @@ async function handleSaveMember() {
       // (#8) you are not your own member — by phone as well as by email
       if (method === 'whatsapp' && contact) {
         const myPhones = [];
-        if (AppState._authPhone) myPhones.push(tail(AppState._authPhone));
+        // userProfile.phone is read from users.phone since v0.104.5; before
+        // that this list was always empty (AppState._authPhone was read here
+        // and written nowhere, so it is gone).
         if (AppState.userProfile && AppState.userProfile.phone) myPhones.push(tail(AppState.userProfile.phone));
         if (myPhones.filter(Boolean).indexOf(tail(contact)) >= 0) {
           toast("That's your own number \u2014 you own this circle, so you don't add yourself as a member.", 'warn');
@@ -12086,7 +12101,9 @@ function initOnboarding() {
       // that are still a bare phone number, and only on rows already linked to
       // this account — a label somebody typed is never overwritten.
       try { await sb.rpc('adopt_my_name'); } catch (e) { console.error('adopt_my_name failed:', e); }
-      try { await sb.rpc('link_member_on_signup', { p_user_id: sess.user.id, p_email: sess.user.email || null, p_phone: null }); } catch (e) {}
+      // link_me (0060): who is linked comes from the session, not from this call.
+      try { const lk = await sb.rpc('link_me'); if (lk && lk.error) console.error('link_me failed:', lk.error.message); }
+      catch (e) { console.error('link_me failed:', e); }
       const pendingJoin2 = localStorage.getItem('tn_join_token');
       if (pendingJoin2) { await handleJoinViaLink(pendingJoin2); }
 
@@ -12598,6 +12615,18 @@ async function boot() {
 
   try { await loadUserData(); } catch (e) { console.error('load failed', e); }
   hideLoadingScreen();
+  // LINK ME WHEREVER I HAVE BEEN ADDED (v0.104.5 / 0060). Someone a friend
+  // added before they had an account was linked only when the FRIEND next
+  // opened that circle (refresh_member_links), so their questions came by
+  // WhatsApp only (Known broken #11). link_me takes the person from the
+  // session and the number and address the server holds - never from what the
+  // page sends - so running it on every open is safe. Not awaited: the first
+  // screen does not wait for it. Needs a profile row (members point at users).
+  if (AppState.userProfile && !AppState.isDemoMode) {
+    sb.rpc('link_me').then(function(r) {
+      if (r && r.error) console.error('link_me failed:', r.error.message);
+    }, function(e) { console.error('link_me failed:', e); });
+  }
   if (!AppState._livePoll) {
     AppState._livePoll = setInterval(refreshLive, 60000);
   }

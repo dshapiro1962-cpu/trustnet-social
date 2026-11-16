@@ -46,8 +46,10 @@ function reset() {
   ctx.__resolve={state:'free',person_id:null,person_name:null,membership_id:null,on_trustnet:false};
   X.AppState.isDemoMode=false;
   X.AppState._authEmail='me@example.com';
-  X.AppState._authPhone='+972500000000';
-  X.AppState.userProfile={id:'me',name:'Dan S',avatar:'DS',avatarColor:'#217A4B',email:'me@example.com'};
+  // Your own number lives on userProfile.phone, read from users.phone since
+  // v0.104.5. This used to set AppState._authPhone, which the real app never
+  // wrote, so check 8 passed here while the guard was dead in the product.
+  X.AppState.userProfile={id:'me',name:'Dan S',avatar:'DS',avatarColor:'#217A4B',email:'me@example.com',phone:'+972500000000'};
   X.AppState.userCircles=[{id:'c1',name:'Ski',color:'#111',memberIds:['m1','m2','m3']},
                           {id:'c2',name:'Food',color:'#222',memberIds:['m4']}];
   X.AppState.circleById=function(id){return X.AppState.userCircles.find(function(c){return c.id===id;})||null;};

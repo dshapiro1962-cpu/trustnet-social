@@ -505,6 +505,58 @@ them before calling the product done.
   secret) and are not run here. Baseline `fn-pre-search-prefix/` +
   `pre-v0.104.4/`
 
+Added 11 Nov, the known-broken list (dan: "do the known broken list"):
+
+- `who-may-call-live-sim.js` — **only the server vouches for a phone or an
+  email (0060)**. Real database, rolled back. **A FUNCTION NOBODY GRANTS IS
+  CALLABLE BY EVERYONE**: Postgres gives EXECUTE to PUBLIC on every new
+  function and Supabase adds anon and authenticated, so `grant ... to
+  service_role` restricts nothing - only REVOKE does. 0058 granted
+  `record_invite_claim` (the step that says "this number sent the code") to
+  the server and never revoked it; `codeless-sim` checked the GRANT and passed
+  for the wrong reason. 0060 revokes it and three more, makes
+  `link_member_on_signup` take the person from the session (`link_me()`), and
+  holds `users.email` to the sign-in address (five functions read it as
+  identity; 0057 had done this for the phone). The sim calls each function
+  as anon and as authenticated and requires a REFUSAL; requires the server
+  path to still record a sign-in; asserts link ROW OUTCOMES; and fails on any
+  elevated function a signed-out caller can run that is not on its two
+  lists - a new one is a decision, not an accident. `--with-migration` is the
+  dry run; `--old` restores `fn-pre-0060/` and fails 19; five sabotages,
+  each caught. **Ask the database** (`has_function_privilege`, or run it as
+  anon) - never the migration text - who may call a function
+- `sweep-duplicate-sim.js` — a suggestion already made is not a failed insert.
+  **RUNS THE REAL `suggest-sweep/index.ts`** (and the real `enrich_core.ts`)
+  in a vm against a PostgREST-shaped recorder. `watermark-sim.js` was green
+  for seven weeks while the live watermark was stuck: it re-implements the
+  rule and never offers it a duplicate. **A SIM THAT RE-IMPLEMENTS THE CODE
+  CANNOT FAIL THE WAY THE CODE DOES.** Baseline `fn-pre-sweep-dup/`
+  reproduces the live answer exactly; three sabotages, each caught - the
+  first only after its check asked for the existing row UNCHANGED rather than
+  "still dismissed" (a merging upsert keeps `status`, which it does not send)
+- `sweep-schedule-live-sim.js` — the job is in 0061, reads its key from Vault,
+  holds no key in its text, waits 30s. Every comparison with the key happens
+  INSIDE the database; only true/false comes back
+- `live-source-live-sim.js` — every live function against the repo: code,
+  SECURITY DEFINER, search_path, garbled text, and `circle_accepts_kind`
+  EXECUTED with a Hebrew kind. Its parser met three traps in a row: an
+  argument type with parentheses (`vector(1536)`), a comment inside an
+  argument list, and DROP FUNCTION - creates, alters and drops must be
+  applied in the order they appear. `--without=0062` is its sabotage;
+  `--with=NNNN` dry-runs any migration that changes functions (0063, which
+  dropped the retired functions' halves, was checked that way 16 Nov)
+- `known-broken-sim.js` — v0.104.5, the REAL app signed in (session set, then
+  reloaded so the real boot runs): a declined circle given a custom interest,
+  your own number in Add friend, `link_me` on open, the WhatsApp sheet's
+  words. Baseline `pre-v0.104.5/` fails 8 of 16; four sabotages, each caught
+- Two fixture traps from the live sims. `trg_member_identity` links a member
+  row to an existing account AT INSERT, so a row inserted for a test is
+  already linked and proves nothing about linking; to model "added before
+  they joined", hide the person's number and address (as the database owner),
+  insert, put them back. `session_replication_role` is refused to this role.
+  And `tools/apply-migration.js --dry` ends with "all statements applied"
+  although it sends nothing - read the "(DRY RUN - nothing sent)" header
+
 Added 6 Oct:
 
 - `version-check-sim.js` — the app notices when it is out of date and replaces
@@ -714,35 +766,62 @@ Everything on the 23 Aug list is resolved. Items 1 and 4 were fixed on 24 Aug
 restated below. All fifteen unchecked writes across nine edge functions were
 fixed on 24 Aug, guarded by `unchecked-writes-sim.js`. What remains:
 
-1. **A circle can be `declined` and `confirmed` at once.** `handleSetInterests`
-   deletes before inserting, but the custom-interest path at
-   `web/index.html:6693` inserts without clearing. Harmless while the sweep
-   reads only `confirmed`.
-2. **`migrations/0044_identity_security_definer.sql` does not exist** in the
-   working tree or in any git history, yet the previous handover says its
-   statements are applied to production. Live functions may have no source in
-   version control.
-3. **The sweep schedule is not in the repo.** Identified 9 Sep: a **pg_cron**
-   job, `suggest-sweep`, `*/5 * * * *`, active, 8,328 dispatches — not a
-   dashboard setting. Transcribing it into a migration must read the
-   service_role key from Vault; the live `cron.job.command` embeds it in
-   plaintext. Also raise `timeout_milliseconds` while doing it: **30.6% of
-   dispatches time out at `pg_net`'s 5s limit** on an idle database (measured,
-   9 Sep).
+**11 Nov 2026, dan: "do the known broken list".** Items 1, 2, 3, 5, 7, 11 and 12
+are fixed below (5 on 16 Nov). The same pass
+found a hole that was on no list: **0060**, see "Added 11 Nov" under Testing.
+Migrations 0060, 0061 and 0062 were applied that day (0063 on 16 Nov); the sweep function and
+v0.104.5 are in the commit and go live with its push (check
+`supabase functions list` updated_at and `/version.json`).
+
+1. ~~A circle can be `declined` and `confirmed` at once.~~ **Fixed 11 Nov
+   (v0.104.5)**: adding a custom interest deletes the circle's decline first.
+   It had happened: one live circle was both. Guard `known-broken-sim.js`.
+2. ~~`migrations/0044` does not exist.~~ **Recorded 11 Nov (0062)**: its
+   statements were the five identity functions of 0041 running SECURITY
+   DEFINER with `search_path = public, pg_temp`. Every live function now
+   matches the LAST definition in `supabase/migrations` + `migrations` (two
+   folders, read in number order - a check that reads only `migrations/`
+   reports 26 functions with no source that do have one). The same compare
+   found **`circle_accepts_kind` with every Hebrew word garbled** (0029
+   applied through something that read UTF-8 as Windows-1252), so 19 items
+   with a Hebrew kind could never reach "From your circles"; 0062 re-applied
+   it. Guard `live-source-live-sim.js`.
+3. ~~The sweep schedule is not in the repo.~~ **Fixed 11 Nov (0061 + the
+   sweep function)**. The schedule is in 0061; its key was moved from the
+   job's text into Vault (`suggest_sweep_key`) inside the database, never
+   printed; the wait is 30s. **The real cause of the time-outs** (69% on 11
+   Nov) was underneath: every run since 21 Sep hit a suggestion that already
+   existed, counted the duplicate as `insert_failed`, and so never moved its
+   watermark - each run re-read everything since 21 Sep and created nothing.
+   The code's comment said "onConflict does nothing"; the code did a plain
+   insert. Now ON CONFLICT DO NOTHING. Guards `sweep-duplicate-sim.js`
+   (runs the real file), `sweep-schedule-live-sim.js`.
 4. **Identity Tier 1 needs a discriminator** before the triggers are armed.
    `primary_category` does not work — `other` is the fallback, not a category.
    Normalised name **plus exact location** gets all five live collision groups
    right. Not needed for beta.
-5. **Three live edge functions have no source in this repo.** `accept-invite`,
-   `classify-rec` and `public-list` are deployed and ACTIVE on the project, and
-   nothing in the working tree or in git history builds them — their entrypoints
-   point at an old OneDrive directory. Found 6 Oct while generating
-   `supabase/config.toml` from production. Same family as item 2: live code with
-   no version control. Nobody knows what they do or whether anything calls them.
+5. ~~Three live edge functions have no source in this repo.~~ **Retired 16 Nov
+   (dan: "yes")**. `accept-invite`, `classify-rec` and `public-list` had been
+   deployed from an old OneDrive directory (found 6 Oct). Read 11 Nov: nothing
+   in the app or any function called them; `invites` and `public_lists` had 0
+   rows; `classify-rec` (removed from the app 4 Aug, v0.36.0) still held the
+   OpenAI key and would rewrite any SHARED item for whoever was signed in.
+   Their code, each with the `_shared` files it was built with, is in
+   `supabase/retired-functions/` (README: what each did, how to bring one
+   back) - OUTSIDE `supabase/functions/`, so the deploy workflow never
+   republishes them. Deleted with `supabase functions delete`; each now
+   answers 404, and the live functions are exactly the repo's 23. Their
+   database functions were recorded in 0062 and dropped in 0063. The two empty
+   tables were left.
 6. **`saveCircles` still writes the whole array.** Left deliberately: `circles`
    has no foreign key except `owner_id`, so no poison vector. Same shape, no
    known risk.
-7. **"That's your own number" never fires.** `web/index.html:9598` guards
+7. ~~"That's your own number" never fires.~~ **Fixed 11 Nov (v0.104.5)**: the
+   loader reads `users.phone` into `userProfile.phone`; `_authPhone` is gone.
+   The baseline, given your own number, looked it up, rewrote your circles and
+   added you as your own member. `matrix-sim.js` had check 8 green throughout
+   because it SET `_authPhone`, which the app never did. Guard
+   `known-broken-sim.js`. The old text: `web/index.html:9598` guards
    against adding yourself as a member by comparing the typed number against
    `AppState._authPhone` and `AppState.userProfile.phone`. Neither is ever
    written. `_authPhone` is read in that one line and assigned nowhere in the
@@ -772,21 +851,39 @@ fixed on 24 Aug, guarded by `unchecked-writes-sim.js`. What remains:
    real phone.** Simulated, and its server path verified live with a made-up
    pass; on dan's iPhone it either opened where he was already signed in or, once,
    landed on Sign in unused — probably expired. dan: leave it for now.
-11. **An answerer is linked to the asker's circle only when the asker next opens
-   that circle** (`refresh_member_links`, 0017), not at sign-up. Until then
-   `answerer_on_trustnet` is false and their questions arrive by WhatsApp only.
-12. **Inside WhatsApp's in-app browser, the home-screen sheet says "you stay
-   signed in"** before sending people to Chrome. They do not — Chrome is a
-   separate app with its own storage. Elsewhere it is now TRUE (v0.99.11: the
-   icon sees the cookie). Not reproduced on the one Android tested. The gate
-   itself is gone (v0.99.16, dan: "for now no lock"), so the step no longer
-   holds anyone up; the sentence is still untrue inside WhatsApp.
+11. ~~An answerer is linked only when the asker next opens that circle.~~
+   **Fixed 11 Nov (0060 + v0.104.5)**: every open calls `link_me()`, which
+   links the signed-in person wherever a member row carries their number (as
+   the server holds it) or their sign-in address. On 11 Nov 3 of 21 unlinked
+   members matched a user by phone. NOTE `trg_member_identity` already links
+   a row at INSERT when the person exists; the gap was only for people added
+   BEFORE they joined - which is what a test fixture must model.
+12. ~~Inside WhatsApp the home-screen sheet says "you stay signed in".~~
+   **Fixed 11 Nov (v0.104.5)**: it says Chrome is a separate app and will ask
+   you to sign in once more. Elsewhere it still says "You stay signed in",
+   which is true there (v0.99.11).
 13. **An account made from a personal link (0059) has no phone**, so a later
    WhatsApp sign-in on ANOTHER device makes a separate account. Deliberate:
    the inviter typed that number and the person never proved it. The answer
    is a "connect WhatsApp to this account" step, not built.
 14. **`web/hs-test/` is temporary** — the home-screen and WhatsApp-hop test
    pages. Remove once Android testing is done.
+15. **The edge functions load `supabase-js@2` unpinned**
+   (`esm.sh/@supabase/supabase-js@2`, four files, `_shared/utils.ts` among
+   them), so every push to `supabase/functions/` rebuilds every function on
+   whatever 2.x is newest that day. The pages are pinned for exactly this
+   reason (2.119.0 changed sign-out the day it came out). Found 11 Nov; not
+   changed without dan's go.
+16. **`codeless-sim.js` prints "37 passed, 7 failed" and exits 0**, so the 8 Nov
+   revival counted it green. Its seven failing checks read today's
+   complete-join and webhook and look for code since restructured. Its check
+   on `record_invite_claim` was retired 11 Nov (it passed for the wrong reason,
+   see 0060). **`enrichment-sim.js` does the same** (found 16 Nov): "33
+   passed, 1 failed", exit 0. Its failing check wants `handleSaveRec` to call
+   `requestClassify` directly; since v0.99.14 it goes through
+   `saveRecommendation`, which does - the check is stale, the product is not.
+   Before quoting a count, grep each sim's output for "failed" as well as
+   reading its exit code.
 
 ---
 
