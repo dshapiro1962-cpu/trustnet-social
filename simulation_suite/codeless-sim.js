@@ -45,8 +45,7 @@ ck('the table has NO policies — reachable only through the functions',
    /No policies: the table is reachable ONLY through the functions/.test(mig));
 ck('claim_status is anon-callable (she has not signed in yet)',
    /grant execute on function public\.claim_status\(text\) to anon, authenticated/.test(mig));
-ck('record_invite_claim is NOT callable by a browser',
-   !/grant execute on function public\.record_invite_claim/.test(mig));
+/* RETIRED 11 Nov 2026: 'record_invite_claim is NOT callable by a browser' - it checked that no GRANT names the function, and passed for the wrong reason: Postgres gives EXECUTE to PUBLIC unless it is REVOKED, so a browser could call it until 0060. who-may-call-live-sim.js asks the real database instead, as anon and as authenticated. */
 
 // ── completion: the privileged half ─────────────────────────────────────────
 ck('the phone must MATCH the recorded claim', /phone_mismatch/.test(fn));
