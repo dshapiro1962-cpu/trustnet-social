@@ -156,7 +156,7 @@ const ASKED = { circle: 'travel', text: 'Where should we stay in Puglia?', hours
   { by: 'Michal', name: 'Borgo dei Tre Ulivi', loc: 'Savelletri, Italy', hours: 20,
     note: 'A splurge, but worth it for the beach club.' },
   { by: 'Yoni', name: 'Masseria Belloluce', loc: 'Ostuni, Italy', hours: 8,
-    note: 'Seconding Tal. We stayed there twice.' },
+    note: 'We stayed there twice. Ask for a room facing the olive grove.' },
 ] };
 
 // Maya's own things, filed in her circle and shared, so they reach Dan's Home.
