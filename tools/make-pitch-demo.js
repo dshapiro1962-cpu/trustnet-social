@@ -10,7 +10,7 @@
 //     24 saved items across all of life (books, films, series, a podcast, an
 //     album, food, places, things), two left unfiled for Needs filing, a list
 //     "Rainy weekend with the kids", and "Where should we stay in Puglia?" with
-//     three answers already in.
+//     six answers already in (five hotels, two people on the same one).
 //   "Maya Levi"    an invented friend WITH an account. "From your circles"
 //                  shows only what friends with accounts saved, so she has five
 //                  things of her own, is in two of Dan's circles, and this
@@ -22,13 +22,18 @@
 //   dan's own inbox (SINK), so a live Send in the demo really goes out and
 //   reaches only him. No phone numbers anywhere: a number would link a member
 //   to a real account, and that account's things would show on the demo.
-//   BUSINESSES ARE INVENTED. Hotels, restaurants, cafes, a bakery and a winery
-//   carry made-up names, so no invented opinion is put in a real proprietor's
-//   mouth. Books, films, series, the podcast, the album, well-known products,
-//   a public trail, a nature reserve and two museums are real.
+//   EVERYTHING IS REAL; THE NOTES SAY ONLY WHAT CANNOT BE WRONG. dan, 24 Nov:
+//   "every thing should be real" - in the meeting they press Google or
+//   Booking, and an invented hotel answers with nothing. (make-demo-account.js
+//   invents its businesses; this one no longer does.) Every hotel, restaurant,
+//   cafe, bakery and wine is a real one that Booking / Google Maps find by the
+//   name and town written here - the app's links are searches for exactly
+//   that. The FRIENDS are invented, so their notes keep to opinion and plain
+//   tips ("book ahead", "worth the splurge"): never a claim about a room or a
+//   facility that someone who has stayed there could contradict.
 //
-// NO PICTURES: the app draws each item's kind as a tile. Covers and posters
-// are copyrighted, and invented places have none.
+// NO PICTURES: the app draws each item's kind as a tile. Covers, posters and
+// hotel photographs are copyrighted.
 //
 // SEARCH NEEDS ONE MORE STEP. Rows written here have no search document, and
 // the app builds one only when an item is OPENED (catChipHtml ->
@@ -37,7 +42,7 @@
 // come back short.
 //
 // EVERY RUN IS A RESET. A rehearsal uses the demo up: Maya's question gets
-// answered, Belloluce gets saved, Needs filing gets emptied, lists get made,
+// answered, Puglia hotels get saved, Needs filing gets emptied, lists get made,
 // sent or deleted, items get marked visited, edited or deleted. A run puts all
 // of that back as built - circles, people, saved things, the list, both
 // questions, notifications - in ONE transaction (a failure changes nothing).
@@ -73,7 +78,7 @@ const member = (who) => addr('tn-pitch-' + who.toLowerCase());
 // ── Dan's circles. `maya: true` puts Maya (linked, she has an account) in it.
 const CIRCLES = [
   { key: 'travel', name: 'Travel', domain: 'travel', color: 'var(--circle-7)',
-    description: 'Trips, places to stay, things to do', people: ['Tal', 'Michal', 'Yoni'],
+    description: 'Trips, places to stay, things to do', people: ['Tal', 'Michal', 'Yoni', 'Shira', 'Omer', 'Lior'],
     interests: ['hotel', 'destination'] },
   { key: 'books', name: 'Books & films', domain: 'culture', color: 'var(--circle-5)',
     description: 'What to read, watch and listen to', people: ['Gil', 'Noa'], maya: true,
@@ -93,8 +98,8 @@ const SAVED = [
   // Travel
   { c: 'travel', name: 'Path of the Gods (Sentiero degli Dei)', kind: 'hiking trail', cat: 'travel', loc: 'Amalfi Coast, Italy', by: 'Tal', days: 20, rating: 5,
     note: 'Start early from Bomerano and finish in Positano for lunch.' },
-  { c: 'travel', name: 'Machtesh Lodge', kind: 'hotel', cat: 'travel', loc: 'Mitzpe Ramon', by: 'Yoni', days: 34, rating: 5,
-    note: 'Pay for the crater view. Breakfast on the terrace.' },
+  { c: 'travel', name: 'Beresheet by Isrotel', kind: 'hotel', cat: 'travel', loc: 'Mitzpe Ramon', by: 'Yoni', days: 34, rating: 5,
+    note: 'Pay for the crater view. Worth it for a special weekend.' },
   { c: 'travel', name: 'Ein Gedi Nature Reserve', kind: 'nature reserve', cat: 'travel', loc: 'Dead Sea', days: 41, rating: 4,
     note: 'Nahal David trail. Go before nine.' },
   { c: 'travel', name: 'Osprey Farpoint 40', kind: 'travel backpack', cat: 'travel', days: 55, rating: 4,
@@ -115,15 +120,15 @@ const SAVED = [
   { c: 'books', name: 'Kind of Blue, Miles Davis', kind: 'album', cat: 'culture', days: 60, rating: 5,
     note: 'The Sunday morning record.' },
   // Food
-  { c: 'food', name: 'Osteria del Forno Vecchio', kind: 'restaurant', cat: 'dining', loc: 'Rome, Italy', by: 'Dafna', days: 7, rating: 5,
+  { c: 'food', name: 'Salumeria Roscioli', kind: 'restaurant', cat: 'dining', loc: 'Rome, Italy', by: 'Dafna', days: 7, rating: 5,
     note: 'Book ahead. The carbonara and the burrata.' },
-  { c: 'food', name: 'Hummus Bar Zohar', kind: 'hummus', cat: 'dining', loc: 'Jaffa', by: 'Ron', days: 22, rating: 5,
+  { c: 'food', name: 'Abu Hassan', kind: 'hummus', cat: 'dining', loc: 'Jaffa', by: 'Ron', days: 22, rating: 5,
     note: 'Go before noon, it sells out.' },
-  { c: 'food', name: 'Yarok Kitchen', kind: 'restaurant', cat: 'dining', loc: 'Tel Aviv', days: 29, rating: 4,
+  { c: 'food', name: 'Port Said', kind: 'restaurant', cat: 'dining', loc: 'Tel Aviv', days: 29, rating: 4,
     note: 'Loud, great vegetables. Sit outside.' },
   { c: 'food', name: 'Essentials of Classic Italian Cooking, Marcella Hazan', kind: 'cookbook', cat: 'culture', days: 44, rating: 5,
     note: 'The tomato sauce with butter and onion.' },
-  { c: 'food', name: 'Galil Heights Carignan', kind: 'wine', cat: 'dining', days: 37, rating: 4,
+  { c: 'food', name: 'Recanati Wild Carignan', kind: 'wine', cat: 'dining', days: 37, rating: 4,
     note: 'For a dinner you want to remember.' },
   // Family
   { c: 'family', name: 'The Gruffalo, Julia Donaldson', kind: "children's book", cat: 'culture', days: 50, rating: 5,
@@ -134,7 +139,7 @@ const SAVED = [
     note: 'Half a day. The outdoor part for little ones.' },
   { c: 'family', name: 'Tel Aviv Museum of Art', kind: 'museum', cat: 'culture', loc: 'Tel Aviv', days: 47, rating: 4,
     note: 'The rainy Saturday plan.' },
-  { c: 'family', name: 'Boker Tov Cafe', kind: 'breakfast cafe', cat: 'dining', loc: 'Tel Aviv', days: 16, rating: 4,
+  { c: 'family', name: 'Benedict', kind: 'breakfast cafe', cat: 'dining', loc: 'Tel Aviv', days: 16, rating: 4,
     note: 'Breakfast all day. The kids love it.' },
   { c: 'family', name: 'Moovit', kind: 'app', cat: 'other', days: 70, rating: 4,
     note: 'Best for buses and trains here.' },
@@ -146,26 +151,35 @@ const SAVED = [
 ];
 
 const LIST = { title: 'Rainy weekend with the kids', description: 'For the next grey Saturday.',
-  items: ['The Gruffalo, Julia Donaldson', 'Paddington 2', 'Madatech', 'Tel Aviv Museum of Art', 'Boker Tov Cafe'] };
+  items: ['The Gruffalo, Julia Donaldson', 'Paddington 2', 'Madatech', 'Tel Aviv Museum of Art', 'Benedict'] };
 
-// Dan asked Travel yesterday; three answers are in. Masseria Belloluce is NOT
-// saved - it is saved live, from the answer sheet.
+// Dan asked Travel yesterday; six answers are in, five hotels in five towns, so
+// the sheet and the Italy list do not look thin once a few are saved. None is
+// saved - they are saved live, from the answer sheet. Every hotel is real and
+// listed on Booking (checked 24 Nov); each friend answered alone, so no note
+// may refer to another friend's answer.
 const ASKED = { circle: 'travel', text: 'Where should we stay in Puglia?', hoursAgo: 26, answers: [
-  { by: 'Tal', name: 'Masseria Belloluce', loc: 'Ostuni, Italy', hours: 23,
-    note: 'Book the room with the terrace. Breakfast under the fig tree.' },
-  { by: 'Michal', name: 'Borgo dei Tre Ulivi', loc: 'Savelletri, Italy', hours: 20,
-    note: 'A splurge, but worth it for the beach club.' },
-  { by: 'Yoni', name: 'Masseria Belloluce', loc: 'Ostuni, Italy', hours: 8,
-    note: 'We stayed there twice. Ask for a room facing the olive grove.' },
+  { by: 'Tal', name: 'Masseria Morrone', loc: 'Ostuni, Italy', hours: 23,
+    note: 'Our favourite place in Puglia. Stay at least three nights.' },
+  { by: 'Michal', name: 'Borgo Egnazia', loc: 'Savelletri di Fasano, Italy', hours: 20,
+    note: 'A splurge, but worth it for a special trip.' },
+  { by: 'Yoni', name: 'Masseria Morrone', loc: 'Ostuni, Italy', hours: 8,
+    note: 'We stayed there twice. Book early for the summer.' },
+  { by: 'Shira', name: 'Le Alcove Luxury Hotel nei Trulli', loc: 'Alberobello, Italy', hours: 17,
+    note: 'Sleeping in a trullo is the whole point. Two nights is enough.' },
+  { by: 'Omer', name: 'Grotta Palazzese', loc: 'Polignano a Mare, Italy', hours: 12,
+    note: 'Right on the cliffs. Swim at Lama Monachile early, before the crowds.' },
+  { by: 'Lior', name: 'La Fiermontina', loc: 'Lecce, Italy', hours: 3,
+    note: 'Lecce old town at night is magic, and it is an easy base for the Salento beaches.' },
 ] };
 
 // Maya's own things, filed in her circle and shared, so they reach Dan's Home.
 const MAYA_SAVED = [
-  { name: 'Cafe HaBustan', kind: 'cafe', cat: 'dining', loc: 'Tel Aviv', hours: 30, note: 'Quiet in the mornings. Good for working.' },
-  { name: 'Lechem Shel Tamar', kind: 'bakery', cat: 'dining', loc: 'Jaffa', hours: 54, note: 'The sourdough sells out by ten.' },
+  { name: 'Cafelix', kind: 'cafe', cat: 'dining', loc: 'Tel Aviv', hours: 30, note: 'Great coffee. I work from there most mornings.' },
+  { name: 'Abulafia', kind: 'bakery', cat: 'dining', loc: 'Jaffa', hours: 54, note: "Za'atar pita straight from the oven." },
   { name: 'The Seven Moons of Maali Almeida, Shehan Karunatilaka', kind: 'novel', cat: 'culture', hours: 80, note: 'Funny and furious. Won the Booker.' },
   { name: 'Lessons in Chemistry', kind: 'tv series', cat: 'culture', hours: 100, note: 'Better than the book, and I loved the book.' },
-  { name: 'Shuk Kitchen', kind: 'restaurant', cat: 'dining', loc: 'Tel Aviv', hours: 130, note: 'Order everything with tahini.' },
+  { name: 'HaKosem', kind: 'restaurant', cat: 'dining', loc: 'Tel Aviv', hours: 130, note: 'The falafel, with extra tahini.' },
 ];
 const MAYA_ASKS = { text: 'Any good books or series for a long flight?', hoursAgo: 2 };
 
@@ -396,6 +410,13 @@ async function wipe(c, ids) {
     const docs = (await c.query('select count(*)::int n from public.canonicals where id = any($1::uuid[]) and search_doc is not null and embedding is not null',
       [SAVED.map((x) => itemId('dan/' + x.name))])).rows[0].n;
     log('  search  ' + docs + ' of Dan\'s ' + SAVED.length + ' saved things can be found by meaning');
+    // The hotels are saved LIVE in the demo, then searched for at once ("Italy").
+    // Saving from the answer sheet reuses the answer's own item (a kept id), so
+    // a search document built in a rehearsal survives every reset.
+    const hotelIds = [...new Set(ASKED.answers.map((a) => itemId('answer/' + a.name)))];
+    const hotelDocs = (await c.query('select count(*)::int n from public.canonicals where id = any($1::uuid[]) and search_doc is not null and embedding is not null',
+      [hotelIds])).rows[0].n;
+    log('  search  ' + hotelDocs + ' of the ' + hotelIds.length + ' Puglia hotels will be found the moment they are saved');
 
     await c.query(DRY ? 'rollback' : 'commit');
     if (DRY) log('\n  DRY RUN: built, proved, and rolled back - nothing changed');
@@ -405,6 +426,9 @@ async function wipe(c, ids) {
     if (docs < SAVED.length) {
       log('  NEXT         open each saved item once while signed in as Dan, so the');
       log('               app builds its search; until then the Italy sheet is short');
+    } else if (hotelDocs < hotelIds.length) {
+      log('  NEXT         save each Puglia hotel from the answer sheet and open it once,');
+      log('               then reset again: a hotel saved in the demo is found at once');
     } else {
       log('  ready        reset as built; search intact');
     }
