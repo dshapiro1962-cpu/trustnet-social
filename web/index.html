@@ -3049,7 +3049,7 @@ const NAME_PROMPT_FROM = Date.parse('2026-09-09T16:55:00Z');
 // The Trustnet business number, in one place: the invite join and the
 // sign-in both open WhatsApp with it.
 const TN_WA_NUMBER = '972587786049';
-const APP_VERSION = 'v0.104.5 · live';
+const APP_VERSION = 'v0.104.6 · live';
 (function(){ var e = document.getElementById('app-version-footer'); if (e) e.textContent = APP_VERSION; })();
 // The strip is the version marker now. Static "BETA" cannot break; the version
 // is driven by the constant so a bump can never silently stop showing.
@@ -7765,7 +7765,13 @@ function ensureNotificationsFetched() {
       AppState._notifications = res.data || [];
       AppState._notifSeeded = true;
       updateInboxBadge();
-      if (AppState.currentView === 'inbox') renderApp();
+      // HOME TOO (v0.104.6). Home is usually drawn before this answer lands,
+      // and Home is where "Maya is waiting for your answer" lives: redrawing
+      // only the Inbox left the question off Home until something else redrew
+      // it (dan's demo account, 26 Nov). Home is redrawn only when there IS a
+      // question waiting, so a person with none never sees the screen jump.
+      if (AppState.currentView === 'inbox'
+          || (AppState.currentView === 'home' && homeWaitingItems().length)) renderApp();
     });
 }
 

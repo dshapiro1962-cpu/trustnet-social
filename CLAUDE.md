@@ -567,6 +567,22 @@ Added 11 Nov, the known-broken list (dan: "do the known broken list"):
   And `tools/apply-migration.js --dry` ends with "all statements applied"
   although it sends nothing - read the "(DRY RUN - nothing sent)" header
 
+Added 26 Nov:
+
+- `waiting-card-sim.js` — a question someone asked you reaches Home on its
+  own (v0.104.6). Found rehearsing the Kaedan demo: Maya's question was in the
+  app's data but not on Home. Home is drawn first and the notifications land
+  after it; `ensureNotificationsFetched` redrew only the Inbox, so the card
+  appeared only once something else redrew Home - and on a fast connection the
+  race went the other way, which is why it had been seen working. Home is now
+  redrawn when a question IS waiting, and left alone when none is. The sim
+  runs the real app signed in and HOLDS the notifications answer until it has
+  proved Home is drawn without it - **A RACE MUST BE MADE CERTAIN, NOT WAITED
+  FOR**: a sim that lets the server answer at once passes on the old code
+  whenever it wins. Baseline `pre-v0.104.6/`; control fails 3 of 13 (the 10
+  it passes are preconditions and what must not change); two sabotages, each
+  checked to occur once, each caught
+
 Added 6 Oct:
 
 - `version-check-sim.js` — the app notices when it is out of date and replaces
