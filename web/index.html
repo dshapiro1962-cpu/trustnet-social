@@ -1755,6 +1755,32 @@ button, input, textarea, select { color: inherit; }
 .tn-reclist { background: var(--surface); border-radius: 24px; padding: 0 16px; gap: 0 !important; }
 .tn-reclist > .tn-rec:last-child { border-bottom: 0; }
 
+/* ── saving in three steps (v0.106.0) ── */
+.tn-add-prog { display: flex; gap: 6px; margin: 0 0 14px; }
+.tn-add-prog i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
+.tn-add[data-step="1"] .tn-add-prog i:nth-child(-n+1),
+.tn-add[data-step="2"] .tn-add-prog i:nth-child(-n+2),
+.tn-add[data-step="3"] .tn-add-prog i:nth-child(-n+3) { background: var(--accent); }
+.tn-add-label { font-size: 13px; font-weight: 700; color: var(--muted); margin: 0 0 12px; }
+.tn-add .tn-add-s { display: none; }
+.tn-add[data-step="1"] .tn-add-s1, .tn-add[data-step="2"] .tn-add-s2, .tn-add[data-step="3"] .tn-add-s3 { display: block; }
+.tn-add .tn-add-only { display: none; }
+.tn-add[data-step="1"] .tn-add-on1, .tn-add[data-step="2"] .tn-add-on2, .tn-add[data-step="3"] .tn-add-on3 { display: inline-flex; }
+.tn-place-list { display: flex; flex-direction: column; margin-top: 8px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.tn-place-list:empty { display: none; }
+.tn-place-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: start; padding: 10px 12px; min-height: 48px; background: var(--surface); color: var(--ink); border: 0; border-bottom: 1px solid var(--line); cursor: pointer; font: inherit; }
+.tn-place-opt:last-child { border-bottom: 0; }
+.tn-place-opt b { font-size: 15px; font-weight: 700; }
+.tn-place-opt small { font-size: 12.5px; color: var(--muted); }
+.tn-place-picked { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--good); margin-top: 6px; }
+.tn-place-picked:empty { display: none; }
+.tn-photo-box { position: relative; display: flex; align-items: center; justify-content: center; min-height: 110px; border: 1.5px dashed var(--line-strong); border-radius: 16px; background-color: var(--field); background-size: cover; background-position: center; color: var(--muted); font-weight: 600; cursor: pointer; }
+.tn-photo-box span { display: inline-flex; align-items: center; gap: 6px; }
+.tn-photo-box.has { min-height: 190px; border-style: solid; }
+.tn-photo-box.has span { display: none; }
+.tn-photo-box input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.tn-photo-x { margin-top: 6px; }
+
 /* ── an item ── */
 .tn-item-hero { height: 200px; border-radius: 24px; margin-bottom: 12px; background-color: var(--field); background-size: cover; background-position: center; }
 .tn-item-card .card-body { padding: 18px; }
@@ -2528,6 +2554,10 @@ async function loadUserData() {
     // the query belongs to someone else, which is exactly when query_id is
     // useless: `queries` is readable only by the person who asked.
     sourceQuestion: r.source_question || '',
+    // YOUR OWN PHOTO of it (0065, v0.106.0): a path in your private folder.
+    // Written by its own update (tnSavePhoto), never by saveRecs' upsert, so a
+    // phone that loaded earlier cannot write an empty one over it.
+    photoPath: r.photo_path || '',
     note:r.note||'', rating:r.rating||0, tags:r.tags||[], status:r.status||'saved', isAnonymous:!!r.is_anonymous, sharedToNetwork:!!r.shared_to_network,
     degree:r.degree||1, date:r.rec_date, createdAt:r.created_at || r.rec_date || '' }; });
 
@@ -3055,7 +3085,7 @@ const NAME_PROMPT_FROM = Date.parse('2026-09-09T16:55:00Z');
 // The Trustnet business number, in one place: the invite join and the
 // sign-in both open WhatsApp with it.
 const TN_WA_NUMBER = '972587786049';
-const APP_VERSION = 'v0.105.0 · live';
+const APP_VERSION = 'v0.106.0 · live';
 (function(){ var e = document.getElementById('app-version-footer'); if (e) e.textContent = APP_VERSION; })();
 // The strip is the version marker now. Static "BETA" cannot break; the version
 // is driven by the constant so a bump can never silently stop showing.
@@ -3240,6 +3270,7 @@ function renderApp() {
 
   // Post-render hooks
   if (AppState.currentView === 'query') initQueryView();
+  tnFillPhotos();
 }
 
 function updateSidebarUser() {
@@ -5120,7 +5151,7 @@ function sheetLibRow(p, tick) {
       ? '<button type="button" class="tn-sheet-pick" data-action="sheet-tick" data-rec-id="' + esc(rec.id) + '">'
         + '<span class="tn-tick' + (off ? ' off' : '') + '">' + tnIcon('check', 2.6) + '</span>'
       : '<div class="tn-sheet-it">')
-    + tnTile(can.name, can.primaryCategory, can.imageUrl, 46)
+    + tnTile(can.name, can.primaryCategory, can.imageUrl, 46, rec.photoPath)
     + '<span class="tn-row-b">'
     + '<span class="tn-t1" style="display:block;white-space:normal;" dir="auto">' + esc(can.name) + '</span>'
     + (facts ? '<span class="tn-t2" style="display:block;white-space:normal;" dir="auto">' + esc(facts) + '</span>' : '')
@@ -5900,10 +5931,96 @@ function tnKindType(cat) {
   for (let i = 0; i < hits.length; i++) if (TN_INTEREST_TYPE[hits[i]]) return TN_INTEREST_TYPE[hits[i]];
   return cat;
 }
+// ═══ YOUR OWN PHOTO (0065, v0.106.0) ═══════════════════════════════════════
+// dan, 29 Nov: "give the option to add a photo but if no photo is added the
+// item should show as one with no photo". A photo lives in a PRIVATE bucket,
+// in your own folder, so it is shown through a short-lived signed link. The
+// screen is drawn first; tnFillPhotos then asks for every link it needs in ONE
+// call and fills each picture IN PLACE - a second render would jump the list
+// back to the top. Links are kept for 50 minutes of their 60.
+const TN_PHOTO_URLS = {};
+function tnPhotoUrl(path) {
+  const hit = path && TN_PHOTO_URLS[path];
+  return (hit && hit.exp > Date.now()) ? hit.url : '';
+}
+function tnShowPhoto(el, url) {
+  el.style.backgroundImage = 'url("' + url + '")';
+  if (el.classList.contains('tn-tile')) {
+    el.innerHTML = '';
+    el.classList.remove('has-i');
+    el.style.backgroundColor = 'var(--field)';
+  }
+}
+async function tnFillPhotos() {
+  if (typeof sb === 'undefined' || !sb || !sb.storage) return;
+  const els = Array.prototype.slice.call(document.querySelectorAll('[data-photo-path]'));
+  if (!els.length) return;
+  const want = [];
+  els.forEach(function(el) {
+    const p = el.getAttribute('data-photo-path');
+    const u = tnPhotoUrl(p);
+    if (u) { if (!el.style.backgroundImage) tnShowPhoto(el, u); }
+    else if (want.indexOf(p) < 0) want.push(p);
+  });
+  if (!want.length) return;
+  try {
+    const r = await sb.storage.from('item-photos').createSignedUrls(want, 3600);
+    (r && r.data || []).forEach(function(x) {
+      if (x && x.signedUrl && x.path) TN_PHOTO_URLS[x.path] = { url: x.signedUrl, exp: Date.now() + 50 * 60 * 1000 };
+    });
+    els.forEach(function(el) {
+      const u = tnPhotoUrl(el.getAttribute('data-photo-path'));
+      if (u && el.isConnected) tnShowPhoto(el, u);
+    });
+  } catch (e) { /* the tile of its kind stays: an item with no photo */ }
+}
+// A phone photo is several megabytes; what is kept is at most 1600px on its
+// long side, as JPEG. The browser turns it the right way up while reading it.
+function tnShrinkPhoto(file) {
+  return new Promise(function(resolve, reject) {
+    if (!file || !/^image\//.test(file.type || 'image/')) { reject(new Error('not a picture')); return; }
+    const done = function(img, w, h) {
+      const k = Math.min(1, 1600 / Math.max(w, h));
+      const c = document.createElement('canvas');
+      c.width = Math.round(w * k); c.height = Math.round(h * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(function(b) { b ? resolve(b) : reject(new Error('could not shrink')); }, 'image/jpeg', 0.82);
+    };
+    if (window.createImageBitmap) {
+      createImageBitmap(file).then(function(bm) { done(bm, bm.width, bm.height); }).catch(reject);
+    } else {
+      const img = new Image();
+      img.onload = function() { done(img, img.naturalWidth, img.naturalHeight); };
+      img.onerror = function() { reject(new Error('could not read')); };
+      img.src = URL.createObjectURL(file);
+    }
+  });
+}
+// Stores the photo in YOUR folder and points your recommendation at it, by
+// its own update: saveRecs never writes photo_path (see the loader).
+async function tnSavePhoto(rec, blob) {
+  if (!CURRENT_UID || !rec || !blob) return false;
+  const path = CURRENT_UID + '/' + rec.id + '-' + Date.now() + '.jpg';
+  const up = await sb.storage.from('item-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+  if (up.error) { toast('The photo did not upload: ' + (up.error.message || 'storage refused it'), 'warn'); return false; }
+  const r = await sb.from('recommendations').update({ photo_path: path }).eq('id', rec.id).eq('owner_id', CURRENT_UID).select('id');
+  if (r.error || !r.data || !r.data.length) { toast('The photo was stored but could not be attached.', 'warn'); return false; }
+  rec.photoPath = path;
+  return true;
+}
+
 // The tile beside a thing: its picture if it has one, else a solid tile in the
 // colour of its kind with a drawing of that kind (or its first letter) in white.
-function tnTile(name, cat, imageUrl, px) {
+function tnTile(name, cat, imageUrl, px, photoPath) {
   const size = px || 44;
+  // YOUR OWN PHOTO FIRST (v0.106.0). Its link is fetched after the screen is
+  // drawn (tnFillPhotos), so until then the tile of its kind stands in, marked
+  // with the photo's path, and is filled in place - no second render.
+  if (photoPath) {
+    const own = tnPhotoUrl(photoPath);
+    if (own) return '<div class="tn-tile" data-photo-path="' + esc(photoPath) + '" style="width:' + size + 'px;height:' + size + 'px;background-image:url(&quot;' + esc(own) + '&quot;);"></div>';
+    return tnTile(name, cat, imageUrl, px).replace('<div class="tn-tile', '<div data-photo-path="' + esc(photoPath) + '" class="tn-tile');
+  }
   if (imageUrl && /^https?:\/\//i.test(imageUrl)) {
     return '<div class="tn-tile" style="width:' + size + 'px;height:' + size + 'px;background-image:url(&quot;' + esc(imageUrl) + '&quot;);"></div>';
   }
@@ -7282,7 +7399,7 @@ function renderTriageTray() {
           : 'background:var(--surface);color:var(--ink-2);border:1px solid var(--line-strong);')
         + '">' + (isSug ? '\u2605 ' : '') + esc(c.name) + (isSug ? ' <span style="font-size:9px;opacity:0.85;">Suggested</span>' : '') + '</button>';
     }).join('');
-    const icon = tnTile(can.name, can.primaryCategory, can.imageUrl, 34);
+    const icon = tnTile(can.name, can.primaryCategory, can.imageUrl, 34, rec.photoPath);
     return '<div class="triage-row" style="display:flex;gap:10px;padding:10px 12px;border-top:1px solid var(--line);align-items:flex-start;">'
       + icon
       + '<div style="flex:1;min-width:0;">'
@@ -7422,7 +7539,7 @@ function recCardHtml(rec, clickable, opts) {
     + (rec.sourceLabel ? '<span style="font-size:9.5px;background:var(--violet-soft);color:var(--violet);padding:2px 8px;border-radius:9px;font-weight:700;" dir="auto">' + esc(rec.sourceLabel) + '</span>' : '')
     + (opts && opts.semantic ? '<span class="sem-tag">matched by meaning</span>' : '');
   return '<div class="rec-card tn-rec" ' + action + '>'
-    + tnTile(can.name, can.primaryCategory, can.imageUrl, 46)
+    + tnTile(can.name, can.primaryCategory, can.imageUrl, 46, rec.photoPath)
     + '<div class="rec-body">'
     + '<div class="rec-name" dir="auto">' + esc(can.name) + '</div>'
     + '<div class="rec-cat" dir="auto">' + (facts ? '<span>' + esc(facts) + '</span>' : '') + from + '</div>'
@@ -8000,11 +8117,20 @@ function renderRecDetail() {
   };
   // ITS PICTURE ACROSS THE TOP, when it has one (v0.102.0); otherwise the
   // tile of its kind, large, beside its name.
-  const hasImg = !!(can.imageUrl && /^https?:\/\//i.test(can.imageUrl));
+  // YOUR OWN PHOTO comes first (v0.106.0), then a pasted link's picture; with
+  // neither, the item shows as one with no photo: the tile of its kind beside
+  // its name (dan, 29 Nov: "if no photo is added the item should show as one
+  // with no photo"). Own photos are filled in after drawing (tnFillPhotos).
+  const ownPhoto = rec.photoPath || '';
+  const linkImg = !!(can.imageUrl && /^https?:\/\//i.test(can.imageUrl));
+  const hasImg = !!ownPhoto || linkImg;
+  const ownUrl = ownPhoto ? tnPhotoUrl(ownPhoto) : '';
+  const heroUrl = ownPhoto ? ownUrl : can.imageUrl;
 
   return '<div class="tn-item" style="max-width:640px;">'
     // (the way back is in the top bar since v0.95.0)
-    + (hasImg ? '<div class="tn-item-hero" style="background-image:url(&quot;' + esc(can.imageUrl) + '&quot;);"></div>' : '')
+    + (hasImg ? '<div class="tn-item-hero"' + (ownPhoto ? ' data-photo-path="' + esc(ownPhoto) + '"' : '')
+        + (heroUrl ? ' style="background-image:url(&quot;' + esc(heroUrl) + '&quot;);"' : '') + '></div>' : '')
     + '<div class="card tn-item-card" style="margin-bottom:20px;">'
     + '<div class="card-body">'
     + '<div class="tn-item-head">'
@@ -8739,12 +8865,18 @@ function modalAddRec() {
   AR_LINK_READ = '';
   AppState._ingestUrl = null;
   AppState._ingestImage = null;
+  // THREE STEPS (v0.106.0): nothing picked, no photo, and one Google search
+  // session for the whole sheet, so the typing of one search is billed as one.
+  AppState._addPlaceId = '';
+  AppState._addPhoto = null;
+  AppState._addSession = uid();
+  AR_PLACE_Q = '';
   const allCircles = AppState.userCircles.concat(AppState.synCircles);
 
   const circlePickerHtml = allCircles.length === 0
     ? '<div style="font-size:12px;color:var(--muted);">No circles yet — it will be saved without a circle.</div>'
     : '<div id="ar-circle-picker" style="display:flex;gap:8px;flex-wrap:wrap;">'
-      + '<button type="button" class="filter-chip ar-circle-opt active" data-action="pick-ar-circle" data-circle-id="">No circle</button>'
+      + '<button type="button" class="filter-chip ar-circle-opt active" data-action="pick-ar-circle" data-circle-id="">Later</button>'
       + allCircles.map(function(c) {
         const isDemo = AppState.synCircles.some(function(sc) { return sc.id === c.id; });
         return '<button type="button" class="filter-chip ar-circle-opt" data-action="pick-ar-circle" data-circle-id="' + esc(c.id) + '">'
@@ -8753,21 +8885,38 @@ function modalAddRec() {
       + '</div>'
       + '<input type="hidden" id="ar-circle" value="">';
 
-  return '<div class="modal"><div class="modal-header"><div class="modal-title">Save a recommendation</div><button class="btn btn-ghost btn-icon" data-action="close-modal">✕</button></div>'
+  // ═══ SAVING IN THREE STEPS (v0.106.0) ══════════════════════════════════
+  // dan, 29 Nov: "do the three step add", after Nova Circle's Recommend Spot.
+  // 1 What is it  2 A photo and what is special  3 Which circle. Every field
+  // keeps the id it had in the one long form, so handleSaveRec, the send box
+  // and the pasted-link reader are unchanged; the steps only show and hide.
+  return '<div class="modal tn-add" data-step="1"><div class="modal-header"><div class="modal-title">Save a recommendation</div><button class="btn btn-ghost btn-icon" data-action="close-modal">✕</button></div>'
     + '<div class="modal-body">'
+    + '<div class="tn-add-prog" aria-hidden="true"><i></i><i></i><i></i></div>'
+    + '<div class="tn-add-s tn-add-s1">'
+    + '<div class="tn-add-label">Step 1 of 3 · What is it?</div>'
+    + '<div class="field"><div class="field-label">WHAT ARE YOU RECOMMENDING?</div>'
+    + '<input class="field-input" id="ar-name" placeholder="A place, a book, a film, anything" maxlength="80" autocomplete="off">'
+    + '<div id="ar-place-list" class="tn-place-list" role="listbox" aria-label="Places that match"></div>'
+    + '<div id="ar-place-picked" class="tn-place-picked"></div>'
+    + '</div>'
+    + '<div class="field"><div class="field-label">WHERE <span style="font-weight:400;color:var(--muted);">(optional)</span></div><input class="field-input" id="ar-location" placeholder="e.g. Tel Aviv"></div>'
     + '<div class="field"><div class="field-label">HAVE A LINK? <span style="font-weight:400;color:var(--muted);">(TikTok, Booking, Maps, any page — optional)</span></div>'
     + '<input class="field-input" id="ar-url" type="url" inputmode="url" autocomplete="off" placeholder="Paste a link and we fill in the rest" style="width:100%;">'
     + '<div id="ar-url-msg" style="font-size:12px;margin-top:6px;min-height:1em;color:var(--accent-fg);"></div>'
     + '</div>'
-    + '<div class="field"><div class="field-label">WHAT ARE YOU RECOMMENDING?</div><input class="field-input" id="ar-name" placeholder="Restaurant, book, hotel, place…" maxlength="80"></div>'
-    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">'
-    + '<div class="field"><div class="field-label">CATEGORY</div><input class="field-input" id="ar-cat" placeholder="e.g. Restaurant, Book"></div>'
-    + '<div class="field"><div class="field-label">LOCATION <span style="font-weight:400;color:var(--muted);">(optional)</span></div><input class="field-input" id="ar-location" placeholder="e.g. Tel Aviv"></div>'
     + '</div>'
-    + '<div class="field"><div class="field-label">YOUR NOTE</div><textarea class="field-input field-textarea" id="ar-note" placeholder="What makes it great? Any insider tips?" style="min-height:80px;"></textarea></div>'
-    // Rating and tags are real, and rarely wanted in the moment of saving -
-    // folded away rather than removed (v0.95.0).
-    + '<details class="tn-more-details"><summary>+ Rating and tags</summary>'
+    + '<div class="tn-add-s tn-add-s2">'
+    + '<div class="tn-add-label">Step 2 of 3 · A photo, and why</div>'
+    + '<div class="field"><div class="field-label">A PHOTO <span style="font-weight:400;color:var(--muted);">(optional)</span></div>'
+    + '<label class="tn-photo-box" id="ar-photo-box"><input type="file" id="ar-photo" accept="image/*"><span>' + tnIcon('plus', 2) + ' Add a photo</span></label>'
+    + '<button type="button" class="btn btn-ghost btn-sm tn-photo-x" id="ar-photo-x" data-action="remove-ar-photo" style="display:none;">Remove the photo</button>'
+    + '</div>'
+    + '<div class="field"><div class="field-label">WHAT IS SPECIAL HERE?</div><textarea class="field-input field-textarea" id="ar-note" placeholder="e.g. “Go before noon, it sells out. Ask for the warm pita.”" style="min-height:90px;"></textarea></div>'
+    // Your own word for it, the rating and tags are real, and rarely wanted in
+    // the moment of saving - folded away rather than removed (v0.95.0).
+    + '<details class="tn-more-details"><summary>+ More: your category, rating, tags</summary>'
+    + '<div class="field" style="margin-bottom:12px;"><div class="field-label">YOUR CATEGORY <span style="font-weight:400;color:var(--muted);">(optional)</span></div><input class="field-input" id="ar-cat" placeholder="e.g. Shabbat dinner, quick lunch"></div>'
     + '<div class="field" style="margin-bottom:12px;"><div class="field-label">TAGS <span style="font-weight:400;color:var(--muted);">(optional, comma-separated)</span></div><input class="field-input" id="ar-tags" placeholder="e.g. romantic, outdoor, vegetarian, cheap"></div>'
     + '<div class="field"><div class="field-label">RATING</div>'
     + '<div id="ar-stars" style="display:flex;gap:2px;" data-rating="5">'
@@ -8776,8 +8925,12 @@ function modalAddRec() {
       }).join('')
     + '</div></div>'
     + '</details>'
+    + '</div>'
+    + '<div class="tn-add-s tn-add-s3">'
+    + '<div class="tn-add-label">Step 3 of 3 · Which circle?</div>'
     + '<div class="field"><div class="field-label">WHICH CIRCLE</div>'
     + circlePickerHtml
+    + '<div style="font-size:12px;color:var(--muted);margin-top:8px;">Later puts it in Needs filing, to file when you like.</div>'
     + '</div>'
     // ── ALSO SEND IT (v0.94.0) ──────────────────────────────────────────
     // THE TOGGLE IS THE GUARD, THE CIRCLE IS THE DEFAULT. Saving privately is
@@ -8798,9 +8951,116 @@ function modalAddRec() {
       + '<div id="ar-send-box" style="display:none;margin-top:10px;"></div>'
       + '</div>')
     + '</div>'
-    + '<div class="modal-footer"><button class="btn btn-secondary" data-action="close-modal">Cancel</button>'
-    + '<button class="btn btn-primary" id="ar-save" data-action="save-rec">Save</button></div>'
+    + '</div>'
+    + '<div class="modal-footer">'
+    + '<button class="btn btn-secondary tn-add-only tn-add-on1" data-action="close-modal">Cancel</button>'
+    + '<button class="btn btn-secondary tn-add-only tn-add-on2 tn-add-on3" data-action="add-step" data-dir="-1">Back</button>'
+    + '<button class="btn btn-primary tn-add-only tn-add-on1 tn-add-on2" id="ar-next" data-action="add-step" data-dir="1">Next</button>'
+    + '<button class="btn btn-primary tn-add-only tn-add-on3" id="ar-save" data-action="save-rec">Save</button></div>'
     + '</div>';
+}
+
+// ── THE STEPS ──────────────────────────────────────────────────────────────
+// Leaving step 1 needs a name: everything after it is about that thing.
+function arGoStep(dir) {
+  const m = document.querySelector('.tn-add');
+  if (!m) return;
+  const now = parseInt(m.getAttribute('data-step'), 10) || 1;
+  const next = Math.max(1, Math.min(3, now + dir));
+  if (now === 1 && next > 1) {
+    const n = document.getElementById('ar-name');
+    if (!n || !n.value.trim()) { toast('Name what you are recommending first.', 'warn'); if (n) n.focus(); return; }
+    arClearPlaces();
+  }
+  m.setAttribute('data-step', String(next));
+  const body = m.querySelector('.modal-body');
+  if (body) body.scrollTop = 0;
+}
+
+// ── PLACES AS YOU TYPE (place-search, v0.106.0) ─────────────────────────────
+// From the third letter, the real places it could be come up to pick from.
+// Picking one keeps Google's id for it (0064): the exact place, not a guess
+// from its name. Typing on after a pick lets go of it - the name is then yours.
+let AR_PLACE_Q = '';
+let AR_PLACE_T = null;
+function arClearPlaces() {
+  const l = document.getElementById('ar-place-list');
+  if (l) l.innerHTML = '';
+}
+function arTownOf(where) {
+  // "HaDolphin St 1, Tel Aviv-Yafo, Israel" -> "Tel Aviv-Yafo, Israel": the
+  // town and the country, without street numbers or provinces. The person can
+  // still change it; it is their field.
+  const parts = String(where || '').split(',').map(function(s) { return s.trim(); })
+    .filter(function(s) { return s && !/\d/.test(s) && !/^(province|district|county|region|metropolitan city) of /i.test(s) && !/^[A-Z]{2}$/.test(s); });
+  return parts.slice(-2).join(', ');
+}
+function arPlaceTyped(value) {
+  const v = String(value || '').trim();
+  const picked = document.getElementById('ar-place-picked');
+  if (AppState._addPlaceId && picked && picked.getAttribute('data-name') !== v) {
+    AppState._addPlaceId = '';
+    picked.innerHTML = '';
+    picked.removeAttribute('data-name');
+  }
+  clearTimeout(AR_PLACE_T);
+  if (v.length < 3 || AppState._addPlaceId || looksLikeLink(v)) { arClearPlaces(); return; }
+  AR_PLACE_T = setTimeout(function() { arPlaceSearch(v); }, 300);
+}
+async function arPlaceSearch(q) {
+  if (AppState.isDemoMode) return;
+  AR_PLACE_Q = q;
+  let r;
+  try { r = await fnPost('place-search', { q: q, session: AppState._addSession || '' }); }
+  catch (e) { return; }
+  const now = document.getElementById('ar-name');
+  // A slower answer to an older search must not cover a newer one.
+  if (!now || now.value.trim() !== q || AR_PLACE_Q !== q || AppState._addPlaceId) return;
+  const list = document.getElementById('ar-place-list');
+  if (!list) return;
+  const places = (r && r.places) || [];
+  list.innerHTML = places.map(function(p) {
+    return '<button type="button" class="tn-place-opt" role="option" data-action="pick-ar-place"'
+      + ' data-place-id="' + esc(p.place_id) + '" data-name="' + esc(p.name) + '" data-where="' + esc(p.where || '') + '">'
+      + '<b dir="auto">' + esc(p.name) + '</b>' + (p.where ? '<small dir="auto">' + esc(p.where) + '</small>' : '') + '</button>';
+  }).join('');
+}
+function arPickPlace(el) {
+  const name = el.getAttribute('data-name') || '';
+  const n = document.getElementById('ar-name');
+  const l = document.getElementById('ar-location');
+  if (n) n.value = name;
+  if (l) l.value = arTownOf(el.getAttribute('data-where'));
+  AppState._addPlaceId = el.getAttribute('data-place-id') || '';
+  arClearPlaces();
+  const picked = document.getElementById('ar-place-picked');
+  if (picked) {
+    picked.setAttribute('data-name', name);
+    picked.innerHTML = tnIcon('check', 2.4) + ' The exact place, from Google';
+  }
+}
+
+// ── A PHOTO, OPTIONAL ──────────────────────────────────────────────────────
+async function arPhotoChosen(input) {
+  const f = input && input.files && input.files[0];
+  if (!f) return;
+  let blob;
+  try { blob = await tnShrinkPhoto(f); }
+  catch (e) { toast('That photo could not be read. Try another one.', 'warn'); return; }
+  AppState._addPhoto = blob;
+  const box = document.getElementById('ar-photo-box');
+  if (box) { box.classList.add('has'); box.style.backgroundImage = 'url("' + URL.createObjectURL(blob) + '")'; }
+  const x = document.getElementById('ar-photo-x');
+  if (x) x.style.display = '';
+}
+function arPhotoRemove() {
+  AppState._addPhoto = null;
+  const box = document.getElementById('ar-photo-box');
+  if (box) { box.classList.remove('has'); box.style.backgroundImage = ''; }
+  const inp = document.getElementById('ar-photo');
+  if (inp) inp.value = '';
+  const x = document.getElementById('ar-photo-x');
+  if (x) x.style.display = 'none';
 }
 
 // WHOLE CIRCLE, OR NAMED PEOPLE. Collapsed is one tick for the circle the item
@@ -10825,8 +11085,18 @@ async function handleSaveRec() {
 
   if (!name) { toast('Please name what you\'re recommending.', 'warn'); return; }
 
-  const saved = await saveRecommendation({ name: name, cat: cat, loc: loc, note: note, tags: tags, rating: rating, circleId: circleId });
+  // The place picked from Google's list, if one was (v0.106.0): it decides
+  // whether this is a place already saved, and is filed as is.
+  const saved = await saveRecommendation({ name: name, cat: cat, loc: loc, note: note, tags: tags, rating: rating, circleId: circleId,
+    placeId: AppState._addPlaceId || '' });
   if (!saved) return;
+  // YOUR PHOTO, if you added one: after the save, so a photo that fails to
+  // upload never costs you the recommendation. tnSavePhoto says if it failed.
+  if (AppState._addPhoto) {
+    const blob = AppState._addPhoto;
+    AppState._addPhoto = null;
+    await tnSavePhoto(saved.rec, blob);
+  }
   if (saved.updated) {
     closeModal();
     toast('"' + name + '" is already saved — updated it.');
@@ -11709,6 +11979,15 @@ document.addEventListener('click', function(e) {
   else if (action === 'save-rec') {
     handleSaveRec();
   }
+  else if (action === 'add-step') {
+    arGoStep(parseInt(target.dataset.dir, 10) || 1);
+  }
+  else if (action === 'pick-ar-place') {
+    arPickPlace(target);
+  }
+  else if (action === 'remove-ar-photo') {
+    arPhotoRemove();
+  }
   else if (action === 'save-profile') {
     handleSaveProfile();
   }
@@ -11937,6 +12216,7 @@ document.addEventListener('paste', function(e) {
 });
 document.addEventListener('change', function(e) {
   if (e.target && e.target.id === 'ar-url') { clearTimeout(window._arLinkT); arReadLink(false); }
+  if (e.target && e.target.id === 'ar-photo') arPhotoChosen(e.target);
 });
 document.addEventListener('input', function(e) {
   if (e.target && e.target.id === 'nm-phone' && /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/.test(e.target.value)) {
@@ -11978,6 +12258,7 @@ document.addEventListener('input', function(e) {
     window._arLinkT = setTimeout(function() { arReadLink(true); }, 600);
     return;
   }
+  if (e.target && e.target.id === 'ar-name') { arPlaceTyped(e.target.value); return; }
   if (e.target && e.target.id === 'sr-search') {
     const q = (e.target.value || '').trim().toLowerCase();
     document.querySelectorAll('.sr-row').forEach(function(row) {

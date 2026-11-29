@@ -617,6 +617,22 @@ Added 29 Nov:
   `fn-pre-librarian-guard/` fails 6 of 11; three sabotages, each caught - the
   third by refusing a LEGITIMATE filing, which is the check that the rule is
   not simply "refuse everyone else"
+- `add-flow-sim.js` — saving in three steps, a place picked from Google's
+  list, your own photo (0065, v0.106.0; dan: "do the three step add", "give
+  the option to add a photo but if no photo is added the item should show as
+  one with no photo"; no Google photos). Runs the REAL new function
+  `place-search` in a vm (signed-out callers and two-letter searches never
+  reach Google, the key never comes back, a Google refusal is an error), then
+  the REAL app in Chrome against a recording stub: the steps, a pick, a photo,
+  the save - the recommendation is written, filed with the picked place's id,
+  and only THEN the photo goes into the person's own folder and is attached by
+  its own update (saveRecs never writes photo_path). Typing on after a pick
+  lets the place go. An item with a photo shows it in Saved and across the
+  item page through a signed link filled in place; one without shows the
+  tile of its kind. Every field kept its id, so the save path is unchanged;
+  `recommend-new-sim` now presses Next to reach Save. Photos are readable by
+  their owner only, for now (0065 says why). Baseline `pre-v0.106.0/` fails
+  13; four sabotages, each caught
 
 Added 6 Oct:
 

@@ -210,6 +210,14 @@ function seed() {
     });
 
     console.log('\n== 4. The Save sheet ==\n');
+    // SAVING IN THREE STEPS (v0.106.0): the circle and Save are on step 3, so a
+    // person presses Next to reach them. A page without steps has no Next and
+    // this does nothing, so the baseline still runs as it always did.
+    const toLastStep = async (page) => {
+      for (let i = 0; i < 2; i++) {
+        if (await page.isVisible('#ar-next').catch(() => false)) { await page.click('#ar-next'); await page.waitForTimeout(150); }
+      }
+    };
     await section(async () => {
       const { ctx, page, wire, errs } = await open("showView('library'); openModal('add-rec')");
       const btns = await page.evaluate(() => [].map.call(document.querySelectorAll('.modal button'), (b) => b.innerText.trim()));
@@ -225,6 +233,7 @@ function seed() {
       const s = await page.evaluate(() => ({ name: document.getElementById('ar-name').value, loc: document.getElementById('ar-location').value, msg: ((document.getElementById('ar-url-msg') || {}).innerText || '') }));
       ck('a pasted link is read - once - and fills the sheet', reads.length === 1 && s.name === 'Osteria degli Spiriti' && s.loc === 'Lecce', JSON.stringify({ reads: reads.length, s }));
       ck('...and it says so', /Got it/.test(s.msg), s.msg);
+      await toLastStep(page);
       await page.click('#ar-save');
       await page.waitForTimeout(1300);
       const can = writes(wire, 'canonicals').map((w) => w.rows).flat().find((r) => r.name === 'Osteria degli Spiriti');
@@ -236,6 +245,7 @@ function seed() {
     {
       const { ctx, page, wire } = await open("showView('library'); openModal('add-rec')");
       await page.fill('#ar-name', 'Bar Shpagat');
+      await toLastStep(page);
       await page.click('.ar-circle-opt[data-circle-id="c1"]');
       await page.check('#ar-send');
       await page.waitForTimeout(300);
