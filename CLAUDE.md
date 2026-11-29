@@ -607,6 +607,16 @@ Added 29 Nov:
   occur once, each caught. **`enrich-anchor-sim` runs enrichOne's BODY as
   plain JavaScript**: a type annotation inside that body makes it exit 2 with
   no result line - the first draft of this change did exactly that
+- `librarian-guard-sim.js` — the librarian's commit writes a shared item only
+  for someone it belongs to: the caller made it, or holds it in their own
+  Saved. What is filed is the item as stored (name, location), and only its
+  maker chooses its place. Every filing call site in the app saves first and
+  files second - read one by one before the rule went in, so nothing
+  legitimate is refused. RUNS THE REAL `librarian/index.ts` in a vm over an
+  in-memory database that records every write. Baseline
+  `fn-pre-librarian-guard/` fails 6 of 11; three sabotages, each caught - the
+  third by refusing a LEGITIMATE filing, which is the check that the rule is
+  not simply "refuse everyone else"
 
 Added 6 Oct:
 

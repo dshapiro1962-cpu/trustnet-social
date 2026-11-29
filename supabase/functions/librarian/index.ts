@@ -152,6 +152,35 @@ Deno.serve(async (req: Request) => {
     // circle_name intentionally ABSENT — circles are provenance, not evidence.
     // Clients may still send it; it is ignored. See enrich_core PRODUCT LAW.
   };
+
+  // ── WHO MAY FILE WHAT (29 Nov 2026) ──────────────────────────────────────
+  // A commit writes a SHARED row with the service role, so the row decides,
+  // not the request: the caller must have made the item, or hold it in their
+  // own Saved - which every filing path in the app does (it saves first, then
+  // files). And what is filed is the item AS STORED, its name and location,
+  // never what the request says they are. Only the person who made an item
+  // chooses its place; anyone else's filing keeps the place it already has.
+  let commitId: string | null = null;
+  if (mode === "commit" && body.canonical_id) {
+    const canId = String(body.canonical_id);
+    const { data: row, error: rowErr } = await admin.from("canonicals")
+      .select("id, name, location, created_by, google_place_id").eq("id", canId).maybeSingle();
+    if (rowErr) return err("lookup_failed", 500);
+    if (!row) return err("not_found", 404);
+    let allowed = row.created_by === userId;
+    if (!allowed) {
+      const { data: held } = await admin.from("recommendations").select("id")
+        .eq("owner_id", userId).eq("canonical_id", canId).limit(1);
+      allowed = !!(held && held.length);
+    }
+    if (!allowed) return err("not_yours", 403);
+    input.name = String(row.name || "").slice(0, 200);
+    input.location = String(row.location || "").slice(0, 120);
+    input.place_id = row.created_by === userId
+      ? (input.place_id || row.google_place_id || "")
+      : (row.google_place_id || "");
+    commitId = canId;
+  }
   if (!input.name && !input.query_text) return err("name_or_query_required");
 
   const e = await enrichOne(key, input);
@@ -165,7 +194,7 @@ Deno.serve(async (req: Request) => {
     if (cn && norm(cn.name) === norm(e.name)) { duplicate_of = cn.id; break; }
   }
 
-  if (mode === "commit" && body.canonical_id) {
+  if (commitId) {
     const vec = await embed(key, e.search_doc);
     // ONE definition of what an enrichment writes (enrichmentPatch, v0.59.0).
     // It used to be spelled out here AND in the backfill below, and when
@@ -173,7 +202,7 @@ Deno.serve(async (req: Request) => {
     // copy. `kind` was already persisted on one path and not another once
     // before; a shared builder makes that impossible.
     const patch = enrichmentPatch(e, vec);
-    const { error } = await admin.from("canonicals").update(patch).eq("id", body.canonical_id as string);
+    const { error } = await admin.from("canonicals").update(patch).eq("id", commitId);
     if (error) return err("commit_failed: " + error.message, 500);
   }
 
