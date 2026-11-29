@@ -15,6 +15,10 @@ export const EMB_MODEL = "text-embedding-3-large";
 export interface Enriched {
   name: string; location: string; category: string; tags: string[];
   search_doc: string; resolved: boolean; kind: string;
+  // Google's id for the place, when one is known (0064). It is the ONLY thing
+  // taken from Google that is kept: Google's rules allow storing a place's id
+  // indefinitely, and not its name, address or photos.
+  placeId?: string | null;
 }
 
 export function norm(s: string): string {
@@ -87,6 +91,9 @@ export function enrichmentPatch(e: Enriched, vec: number[] | null): Record<strin
     class_source: "ai", classified_at: new Date().toISOString(),
     verified: e.resolved === true,
   };
+  // Written only when known, so an enrichment that found no place never
+  // blanks an id an earlier one (or the person's own pick) put there.
+  if (e.placeId) patch.google_place_id = e.placeId;
   if (vec) patch.embedding = vec;
   return patch;
 }
@@ -276,7 +283,7 @@ export async function aiEnrich(key: string, input: {
 }
 
 export async function resolvePlace(name: string, hint: string): Promise<
-  { name: string; location: string; category: string | null } | null
+  { name: string; location: string; category: string | null; placeId: string | null } | null
 > {
   const gkey = Deno.env.get("GOOGLE_PLACES_API_KEY");
   if (!gkey || !name) return null;
@@ -295,7 +302,8 @@ export async function resolvePlace(name: string, hint: string): Promise<
     else if (types.some((t) => ["museum","art_gallery","movie_theater","library","church","synagogue"].includes(t))) category = "culture";
     else if (types.some((t) => ["gym","park","stadium","campground"].includes(t))) category = "hobbies";
     else if (types.some((t) => ["plumber","electrician","painter","roofing_contractor","locksmith","moving_company"].includes(t))) category = "home";
-    return { name: hit.name || name, location: hit.formatted_address || "", category };
+    return { name: hit.name || name, location: hit.formatted_address || "", category,
+      placeId: typeof hit.place_id === "string" ? hit.place_id : null };
   } catch (_) { return null; }
 }
 
@@ -314,6 +322,7 @@ export async function embed(key: string, text: string): Promise<number[] | null>
 
 export async function enrichOne(key: string, input: {
   name: string; note: string; location: string; query_text: string;
+  place_id?: string;
 }): Promise<Enriched> {
   // EVIDENCE BEFORE WRITING. The old order let the model guess and hoped a
   // later Places lookup would correct it; Places cannot see anything that is
@@ -427,25 +436,38 @@ export async function enrichOne(key: string, input: {
   // Indianapolis, found something, and the system confirmed its own mistake.
   // `kind` is a TYPE and is safe to pass; the geography must come from the
   // person or the question.
-  const place = anchor
+  // THE PLACE THE PERSON PICKED IS THE PLACE (v0.105.0). When the add flow
+  // chose it from Google's own list its id is already exact, so nothing is
+  // looked up: a text search would hand back whichever branch ranks first and
+  // could swap a correct id for a wrong one. (The pattern is written here, not
+  // as a module constant, because enrich-anchor-sim runs this body on its own.)
+  const picked = /^[A-Za-z0-9_-]{10,300}$/.test(String(input.place_id || "")) ? String(input.place_id) : "";
+  let placeId = picked || null;
+  if (picked) resolved = true;
+  const place = (anchor && !picked)
     ? await resolvePlace(name, [kind, input.location, input.query_text]
         .map((v) => (v || "").trim()).filter(Boolean).join(" "))
     : null;
   if (place) {
-    // A LOOKUP MAY NORMALISE A LOCATION. IT MAY NOT CONTRADICT ONE.
-    // "tel aviv" becoming "Tel Aviv, Israel" is the feature working. "tel aviv"
-    // becoming "Indianapolis, United States" means Places found a different
-    // thing that shares the name - in which case its name and category are
-    // just as wrong as its address, so the whole hit is discarded rather than
-    // half-used.
+    // A LOOKUP THAT CONTRADICTS THE STATED LOCATION FOUND SOMETHING ELSE.
+    // "tel aviv" against "Tel Aviv, Israel" agrees. "tel aviv" against
+    // "Indianapolis, United States" means Places found a different thing that
+    // shares the name - its id and category are as wrong as its address, so the
+    // whole hit is discarded rather than half-used. (Since v0.105.0 the address
+    // is only compared, never kept.)
     const said = norm(input.location || "");
     const found = norm(place.location || "");
     const consistent = !said || !found
       || found.indexOf(said) > -1 || said.indexOf(found) > -1;
     if (consistent) {
       resolved = true;
-      name = place.name || name;
-      location = place.location || location;
+      // ONLY THE ID IS KEPT (0064, v0.105.0). Google's terms allow storing a
+      // place's id and nothing else it returns. Until v0.105.0 its name and
+      // address replaced what the person typed, permanently - on every place
+      // that was looked up. The name and location stay the person's (or the
+      // model's reading of them); the category is ours, a word chosen from
+      // Google's types, not Google's text.
+      placeId = place.placeId || null;
       if (place.category) category = place.category;
     }
   }
@@ -454,6 +476,6 @@ export async function enrichOne(key: string, input: {
     name, location, kind, tags,
     note: input.note || "", query_text: input.query_text || "",
   });
-  return { name, location, category, tags, search_doc, resolved, kind };
+  return { name, location, category, tags, search_doc, resolved, kind, placeId };
 }
 

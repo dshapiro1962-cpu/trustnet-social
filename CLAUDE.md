@@ -383,6 +383,14 @@ on top, "built so that we can change it later easily"):
   text found it. `--band-fill` went 0.18 to 0.14 by day. Four sabotages,
   each caught
 
+  29 Nov (v0.105.0, dan: "go with the canvas colors"): the canvas palette
+  drawn after Nova Circle replaced Riviera - grey-white ground, softened navy
+  for words and for the band (so the app icon is navy), terracotta for every
+  action and the +, muted circle colours. Values only. Its first run found two
+  shades 0.1 under 4.5:1 (the tab you are on, grey on a grey chip); both
+  darkened. The food tile was moved off terracotta so the action colour means
+  only "press me"
+
 - `home-circles-sim.js` — step 2 (v0.101.0, dan: "go with step 2"). Every
   circle is a DISC of its own colour (`tnDisc`, through `tnColour`), on
   Home's band with a New disc, on the Circles screen and beside the name on
@@ -582,6 +590,23 @@ Added 26 Nov:
   whenever it wins. Baseline `pre-v0.104.6/`; control fails 3 of 13 (the 10
   it passes are preconditions and what must not change); two sabotages, each
   checked to occur once, each caught
+
+Added 29 Nov:
+
+- `place-id-sim.js` — a place is known by Google's id, and only the id is
+  kept (0064, v0.105.0; dan: "fix the id"). **RUNS THE WHOLE REAL
+  `enrich_core.ts`**, types stripped by `module.stripTypeScriptTypes`, in a vm
+  whose fetch answers as OpenAI and Places text search; plus the real
+  `findExistingCanonical` and `librarianCommit` lifted from the page, and the
+  live database read-only. Until v0.105.0 the enricher replaced the name and
+  address a person typed with Google's, permanently - Google's terms allow
+  keeping a place's id and nothing else it returns. A place the person picked
+  is kept as picked and never searched again. Baselines `fn-pre-0064/` +
+  `pre-v0.105.0/`; control fails 11 of 19 (the 8 it passes are preconditions,
+  the database, and what must not change); four sabotages, each counted to
+  occur once, each caught. **`enrich-anchor-sim` runs enrichOne's BODY as
+  plain JavaScript**: a type annotation inside that body makes it exit 2 with
+  no result line - the first draft of this change did exactly that
 
 Added 6 Oct:
 

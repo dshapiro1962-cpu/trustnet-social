@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
     const offset = Math.max(0, Number(body.offset) || 0);
     const { data: recs } = await admin
       .from("recommendations")
-      .select("id, note, query_id, circle_id, canonical_id, canonicals(id, name, location, primary_category, ai_tags, search_doc)")
+      .select("id, note, query_id, circle_id, canonical_id, canonicals(id, name, location, primary_category, ai_tags, search_doc, google_place_id)")
       .eq("owner_id", userId)
       .limit(200);
 
@@ -121,6 +121,8 @@ Deno.serve(async (req: Request) => {
       const e = await enrichOne(key, {
         name: cn.name || "", note: (r as any).note || "", location: cn.location || "",
         query_text: (r as any).query_id ? (qText[(r as any).query_id] || "") : "",
+        // A refresh keeps the place it already knows rather than searching again.
+        place_id: cn.google_place_id || "",
       });
       const vec = await embed(key, e.search_doc);
       const patch = enrichmentPatch(e, vec);   // same builder as commit
@@ -144,6 +146,9 @@ Deno.serve(async (req: Request) => {
     note: String(body.note || "").slice(0, 800),
     location: String(body.location || "").slice(0, 120),
     query_text: String(body.query_text || "").slice(0, 300),
+    // The place the person picked from Google's list (v0.105.0), if any.
+    // enrichOne keeps it only when it looks like a place id.
+    place_id: String(body.place_id || "").slice(0, 300),
     // circle_name intentionally ABSENT — circles are provenance, not evidence.
     // Clients may still send it; it is ignored. See enrich_core PRODUCT LAW.
   };
