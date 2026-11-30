@@ -63,7 +63,7 @@ async function section0() {
     const json = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { 'content-type': 'application/json' } });
     const ctx = { console: { log() {}, error() {} }, Request, Response, URL, JSON, String, Number, Math, Array, Object, Promise, encodeURIComponent,
       Deno: { serve: (h) => { handler = h; }, env: { get: (k) => (k === 'GOOGLE_PLACES_API_KEY' ? 'SECRET-PLACES-KEY' : undefined) } },
-      fetch: async (u) => { calls.push(String(u)); return new Response(JSON.stringify({ status: googleStatus || 'OK', predictions: [
+      fetch: async (u) => { calls.push(String(u)); return new Response(JSON.stringify({ status: googleStatus || 'OK', error_message: googleStatus ? 'This API project is not authorized to use this API. Key AIzaSyFAKEFAKEFAKEFAKEFAKE0123 was used.' : undefined, predictions: [
         { place_id: 'ChIJAbuHassanJaffa01', description: 'Abu Hassan, HaDolphin St 1, Tel Aviv-Yafo, Israel', structured_formatting: { main_text: 'Abu Hassan', secondary_text: 'HaDolphin St 1, Tel Aviv-Yafo, Israel' } },
         { place_id: 'ChIJAbuHassanOther002', description: 'Abu Hassan, Shivtei Israel St 14, Tel Aviv-Yafo, Israel', structured_formatting: { main_text: 'Abu Hassan', secondary_text: 'Shivtei Israel St 14, Tel Aviv-Yafo, Israel' } }] }), { status: 200 }); },
       getUserId: async (req) => req.headers.get('x-test-user') || null,
@@ -85,6 +85,8 @@ async function section0() {
   ck('the key never comes back to the app', r.text.indexOf('SECRET-PLACES-KEY') < 0);
   r = await run('u1', { q: 'Abu Hass' }, 'REQUEST_DENIED');
   ck('Google refusing is an error, not a quiet empty list', r.status === 502, 'status ' + r.status + ' ' + r.text);
+  ck('...and it says Google’s reason, so the cause can be named', /not authorized to use this API/.test(r.text), r.text);
+  ck('...with anything shaped like a key cut out of it', r.text.indexOf('AIzaSyFAKE') < 0 && r.text.indexOf('SECRET-PLACES-KEY') < 0, r.text);
 }
 
 // ── 1-3. the real app ──────────────────────────────────────────────────────

@@ -622,7 +622,9 @@ Added 29 Nov:
   the option to add a photo but if no photo is added the item should show as
   one with no photo"; no Google photos). Runs the REAL new function
   `place-search` in a vm (signed-out callers and two-letter searches never
-  reach Google, the key never comes back, a Google refusal is an error), then
+  reach Google, the key never comes back, a Google refusal is an error that
+  carries Google's own reason with anything key-shaped cut out - the first
+  live search, 29 Nov, said only "request denied"), then
   the REAL app in Chrome against a recording stub: the steps, a pick, a photo,
   the save - the recommendation is written, filed with the picked place's id,
   and only THEN the photo goes into the person's own folder and is attached by

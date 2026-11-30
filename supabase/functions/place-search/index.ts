@@ -45,7 +45,12 @@ Deno.serve(async (req: Request) => {
     if (!r.ok) return err("places_" + r.status, 502);
     const d = await r.json();
     if (d.status && d.status !== "OK" && d.status !== "ZERO_RESULTS") {
-      return err("places_" + String(d.status).toLowerCase(), 502);
+      // GOOGLE'S OWN REASON comes back with the refusal (29 Nov: the first
+      // live search said only "request denied", which named no cause). Its
+      // error_message describes the project or the key's settings, never the
+      // key itself - and anything shaped like one is cut out regardless.
+      const why = String(d.error_message || "").replace(/AIza[0-9A-Za-z_-]{20,}/g, "[key]").slice(0, 240);
+      return err("places_" + String(d.status).toLowerCase() + (why ? ": " + why : ""), 502);
     }
     const places = (d.predictions || []).slice(0, 5).map((p: any) => ({
       place_id: typeof p.place_id === "string" ? p.place_id : "",
