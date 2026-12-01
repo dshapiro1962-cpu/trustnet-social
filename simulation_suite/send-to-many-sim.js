@@ -70,6 +70,11 @@ const ctx = {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
   avatarEl: () => '<div class="avatar"></div>',
   recShareText: () => 'Xing Wong BBQ — try it',
+  // Since v0.106.2 each friend not on Trustnet gets their own invitation link
+  // in the message. What it says, and that it is theirs, is rec-invite-sim's,
+  // which runs the real app; here it stands in, like recShareText above.
+  personalInviteLink: async () => 'https://trustnetsocial.com/i/test',
+  newInviteToken: () => 'test-token',
   toast: () => {},
   loadUserData: async () => {},
   encodeURIComponent,

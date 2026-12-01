@@ -665,6 +665,21 @@ Added 1 Dec:
   so under $50 a day), with an email alert at 99% of the cap. When the cap is
   reached, the place list and Google matching stop until the next day; saving
   does not
+- `rec-invite-sim.js` — a recommendation to a friend not on Trustnet carries
+  THEIR OWN invitation (v0.106.2; dan: "he gets the recommendation but not the
+  invitation and link to join"). Since v0.22.0 `recShareText` was the item,
+  the note and a Maps link, on every door that recommends (all three go
+  through `sendRecToMany`). Each WhatsApp or email friend now gets a
+  `personalInviteLink` (0059) made just before their button is drawn, in the
+  words dan picked of two: "I keep my recommendations on Trustnet. Join me
+  there:". A link the server will not make never stops the recommendation; the
+  result line names who got it without one. Runs the REAL app in Chrome (Send
+  from Saved, three friends: WhatsApp, email, already on Trustnet), reads the
+  messages off the buttons the app draws, and checks each code against the one
+  recorded for THAT friend; the other two doors are held to the same function
+  structurally, and say so. Baseline `pre-v0.106.2/` fails 7 of 15; four
+  sabotages, each caught - two only after they named the whole new line: the
+  call alone also occurs in the Invite button
 
 Added 6 Oct:
 

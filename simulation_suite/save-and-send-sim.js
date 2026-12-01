@@ -224,7 +224,11 @@ console.log('\n== save first, then send ==\n');
 // null when saveRecs fails, and handleSaveRec stops there - before any send.
 ck('the send runs only after saveRecs has succeeded',
    /try \{ await saveRecs\(\[newRec\.id\]\); \} catch \(e\) \{ return null; \}/.test(live)
-   && /const saved = await saveRecommendation\([\s\S]{0,160}if \(!saved\) return;[\s\S]{0,600}arSendTargets\(\)/.test(live),
+   // 400 and 2000, not 160 and 600: v0.105.0-v0.106.1 lengthened the call (the
+   // picked place and its types) and v0.106.0 put the photo upload between the
+   // save and the send (still after the save); the old windows failed on
+   // correct code.
+   && /const saved = await saveRecommendation\([\s\S]{0,400}if \(!saved\) return;[\s\S]{0,2000}arSendTargets\(\)/.test(live),
    'sending first could put an item in an inbox for a row never written');
 ck('and it reuses sendRecToMany rather than a second implementation',
    /arSendTargets\(\)[\s\S]{0,400}sendRecToMany\(newRec/.test(live));
