@@ -636,6 +636,36 @@ Added 29 Nov:
   their owner only, for now (0065 says why). Baseline `pre-v0.106.0/` fails
   13; four sabotages, each caught
 
+Added 1 Dec:
+
+- `place-types-sim.js` — a place picked from Google's list is filed as what
+  Google says it is (v0.106.1). dan added Chacoli by picking it: saved with
+  its id, filed "other", no kind, no tags - so it could never be suggested
+  (the sweep's first gate is a kind). **MEASURED BEFORE BLAMING**: the AI step
+  was fine (Cafe Italya, the King David Hotel, Chacoli with a note all came
+  back right); given only a name and a town the web search found nothing and
+  the model obeyed its rule not to guess, and a picked place is never looked
+  up again. Now `place-search` returns each place's types, the app carries
+  them with the pick (never stored), the librarian passes them on only with
+  the MAKER'S own pick, and `enrichOne` gives them to the AI as evidence and
+  takes the category from them through `categoryForTypes` - one rule, shared
+  with `resolvePlace`. Runs the REAL place-search, the WHOLE enrich_core (AI
+  modelled on what the live one did that day, and with the AI down), the REAL
+  librarian, and the REAL app in Chrome. Baselines `fn-pre-place-types/` +
+  `pre-v0.106.1/`; control fails 9 of 22 (the 13 it passes are
+  preconditions and what must not change); five sabotages, each counted once,
+  each caught. `enrich-anchor-sim` runs enrichOne's body on its own and now
+  passes it the real `categoryForTypes`, lifted from the file
+- **The Google key was invalid from 11 Jul to 1 Dec 2026**, so no place was
+  ever confirmed by Google until then. Three faults, found one at a time by
+  reading Google's own reason (place-search returns it since `82d5ef6`): the
+  key stored in Supabase was not the project's key; Places API (Legacy) was
+  not enabled on the project; the billing account was closed after a declined
+  card. Requests per day are now capped at 1,250 (about $0.04 each at worst,
+  so under $50 a day), with an email alert at 99% of the cap. When the cap is
+  reached, the place list and Google matching stop until the next day; saving
+  does not
+
 Added 6 Oct:
 
 - `version-check-sim.js` — the app notices when it is out of date and replaces

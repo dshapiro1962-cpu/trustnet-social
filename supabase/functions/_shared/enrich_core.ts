@@ -294,17 +294,25 @@ export async function resolvePlace(name: string, hint: string): Promise<
     const d = await r.json();
     const hit = (d.results || [])[0];
     if (!hit) return null;
-    const types: string[] = hit.types || [];
-    let category: string | null = null;
-    if (types.some((t) => ["restaurant","cafe","bar","bakery","food","meal_takeaway"].includes(t))) category = "dining";
-    else if (types.some((t) => ["lodging","travel_agency","airport","tourist_attraction","natural_feature","ski_resort"].includes(t))) category = "travel";
-    else if (types.some((t) => ["doctor","hospital","dentist","pharmacy","physiotherapist","health"].includes(t))) category = "healthcare";
-    else if (types.some((t) => ["museum","art_gallery","movie_theater","library","church","synagogue"].includes(t))) category = "culture";
-    else if (types.some((t) => ["gym","park","stadium","campground"].includes(t))) category = "hobbies";
-    else if (types.some((t) => ["plumber","electrician","painter","roofing_contractor","locksmith","moving_company"].includes(t))) category = "home";
-    return { name: hit.name || name, location: hit.formatted_address || "", category,
+    return { name: hit.name || name, location: hit.formatted_address || "",
+      category: categoryForTypes(hit.types || []),
       placeId: typeof hit.place_id === "string" ? hit.place_id : null };
   } catch (_) { return null; }
+}
+
+// GOOGLE'S TYPES -> OUR CATEGORY, one rule for both routes a place's types
+// arrive by: a text search (resolvePlace) and a place the person picked from
+// Google's list (enrichOne, 1 Dec 2026). The category is ours, a word chosen
+// from Google's types; the types themselves are never stored.
+export function categoryForTypes(types: string[]): string | null {
+  const t = Array.isArray(types) ? types : [];
+  if (t.some((x) => ["restaurant","cafe","bar","bakery","food","meal_takeaway"].includes(x))) return "dining";
+  if (t.some((x) => ["lodging","travel_agency","airport","tourist_attraction","natural_feature","ski_resort"].includes(x))) return "travel";
+  if (t.some((x) => ["doctor","hospital","dentist","pharmacy","physiotherapist","health"].includes(x))) return "healthcare";
+  if (t.some((x) => ["museum","art_gallery","movie_theater","library","church","synagogue"].includes(x))) return "culture";
+  if (t.some((x) => ["gym","park","stadium","campground"].includes(x))) return "hobbies";
+  if (t.some((x) => ["plumber","electrician","painter","roofing_contractor","locksmith","moving_company"].includes(x))) return "home";
+  return null;
 }
 
 export async function embed(key: string, text: string): Promise<number[] | null> {
@@ -322,7 +330,7 @@ export async function embed(key: string, text: string): Promise<number[] | null>
 
 export async function enrichOne(key: string, input: {
   name: string; note: string; location: string; query_text: string;
-  place_id?: string;
+  place_id?: string; place_types?: string[];
 }): Promise<Enriched> {
   // EVIDENCE BEFORE WRITING. The old order let the model guess and hoped a
   // later Places lookup would correct it; Places cannot see anything that is
@@ -348,7 +356,28 @@ export async function enrichOne(key: string, input: {
   // name there is no evidence to be had - only a coincidence of spelling.
   const anchor = [input.location, input.note, input.query_text]
     .map((v) => (v || "").trim()).filter(Boolean).join(" ");
-  const evidence = (key && anchor) ? await webGround(key, input.name, anchor) : "";
+  // THE PLACE THE PERSON PICKED IS THE PLACE (v0.105.0). When the add flow
+  // chose it from Google's own list its id is already exact, so nothing is
+  // looked up: a text search would hand back whichever branch ranks first and
+  // could swap a correct id for a wrong one. (The pattern is written here, not
+  // as a module constant, because enrich-anchor-sim runs this body on its own.)
+  const picked = /^[A-Za-z0-9_-]{10,300}$/.test(String(input.place_id || "")) ? String(input.place_id) : "";
+  // ...AND GOOGLE'S TYPES SAY WHAT IT IS (1 Dec 2026). Not looking a picked
+  // place up again also meant never learning what it is: "Chacoli" with
+  // "Tel Aviv-Yafo, Israel" found no web evidence, so the model rightly refused
+  // to guess, and a restaurant was filed as "other" with no kind - which also
+  // keeps it out of every suggestion, whose first gate is a kind. The list it
+  // was picked from had said "restaurant". Those types are EVIDENCE about this
+  // exact place, so they go to the model with the web's, and choose the
+  // category below. They come only with a pick, and are never stored.
+  const placeTypes = (picked && Array.isArray(input.place_types))
+    ? input.place_types.filter((t) => typeof t === "string" && /^[a-z_]{2,40}$/.test(t)).slice(0, 8)
+    : [];
+  const placeSays = placeTypes.length
+    ? "Google Maps lists this exact place as: " + placeTypes.join(", ").replace(/_/g, " ") + "."
+    : "";
+  const web = (key && anchor) ? await webGround(key, input.name, anchor) : "";
+  const evidence = [web, placeSays].filter(Boolean).join(" ");
   const ai = key ? await aiEnrich(key, { ...input, evidence }) : null;
   let name = ai?.name || input.name;
   // Never let a sentence become an entity; fall back to the question's subject
@@ -436,14 +465,12 @@ export async function enrichOne(key: string, input: {
   // Indianapolis, found something, and the system confirmed its own mistake.
   // `kind` is a TYPE and is safe to pass; the geography must come from the
   // person or the question.
-  // THE PLACE THE PERSON PICKED IS THE PLACE (v0.105.0). When the add flow
-  // chose it from Google's own list its id is already exact, so nothing is
-  // looked up: a text search would hand back whichever branch ranks first and
-  // could swap a correct id for a wrong one. (The pattern is written here, not
-  // as a module constant, because enrich-anchor-sim runs this body on its own.)
-  const picked = /^[A-Za-z0-9_-]{10,300}$/.test(String(input.place_id || "")) ? String(input.place_id) : "";
+  // A picked place (see `picked` above) is not looked up again: it is resolved,
+  // and its category comes from its own types, as a looked-up place's does.
   let placeId = picked || null;
   if (picked) resolved = true;
+  const pickedCategory = categoryForTypes(placeTypes);
+  if (pickedCategory) category = pickedCategory;
   const place = (anchor && !picked)
     ? await resolvePlace(name, [kind, input.location, input.query_text]
         .map((v) => (v || "").trim()).filter(Boolean).join(" "))

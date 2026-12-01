@@ -49,12 +49,29 @@ const normBody = src.slice(
   src.indexOf('}', src.indexOf('export function norm(')));
 const norm = new Function('s', normBody);
 
+// ...and categoryForTypes() as of v0.106.1 (a picked place's category comes from
+// Google's types). Lifted from the same file by its braces, never copied. A file
+// from before it existed does not call it, and gets a stub that says so if it ever is.
+let categoryForTypes = function() { throw new Error('categoryForTypes is not in this version of the file'); };
+{
+  const cAt = src.indexOf('export function categoryForTypes(');
+  if (cAt >= 0) {
+    const cOpen = src.indexOf('{', src.indexOf(')', cAt));
+    let d = 0, cEnd = -1;
+    for (let i = cOpen; i < src.length; i++) {
+      if (src[i] === '{') d++;
+      else if (src[i] === '}') { d--; if (d === 0) { cEnd = i; break; } }
+    }
+    categoryForTypes = new Function('types', src.slice(cOpen + 1, cEnd));
+  }
+}
+
 const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
 let enrichOne;
 try {
   enrichOne = new AsyncFunction(
     'key', 'input', 'webGround', 'aiEnrich', 'resolvePlace', 'buildSearchDoc',
-    'looksLikeSentence', 'norm',
+    'looksLikeSentence', 'norm', 'categoryForTypes',
     body);
 } catch (e) {
   console.error('enrichOne body is no longer plain JavaScript: ' + e.message);
@@ -105,7 +122,7 @@ const run = (input, selfDescribing) => {
   groundCalls = []; placeCalls = [];
   const d = mkDeps(selfDescribing);
   return enrichOne('KEY', input, d.webGround, d.aiEnrich, d.resolvePlace,
-                   d.buildSearchDoc, d.looksLikeSentence, norm);
+                   d.buildSearchDoc, d.looksLikeSentence, norm, categoryForTypes);
 };
 
 (async () => {

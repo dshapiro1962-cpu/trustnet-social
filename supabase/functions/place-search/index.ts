@@ -9,8 +9,9 @@
 // THE KEY STAYS HERE. The app never sees GOOGLE_PLACES_API_KEY; it asks this
 // function, and only a signed-in person may ask (every request costs money).
 //
-// WHAT COMES BACK is what the list shows: the place's id, its name and where it
-// is. Nothing is stored here. What the person keeps is their own choice: the
+// WHAT COMES BACK is what the list shows - the place's id, its name and where it
+// is - and Google's types for it, which go with the pick to the enricher (1 Dec
+// 2026). Nothing is stored here. What the person keeps is their own choice: the
 // app puts the name and the town in fields they can still change.
 //
 // Auth: caller JWT. Secret: GOOGLE_PLACES_API_KEY.
@@ -56,6 +57,14 @@ Deno.serve(async (req: Request) => {
       place_id: typeof p.place_id === "string" ? p.place_id : "",
       name: String(p.structured_formatting?.main_text || p.description || "").slice(0, 120),
       where: String(p.structured_formatting?.secondary_text || "").slice(0, 160),
+      // WHAT GOOGLE SAYS IT IS ("restaurant", "lodging"), so the place that is
+      // picked is filed as what it is (1 Dec 2026: Chacoli, picked from this
+      // list, was filed as "other" with no kind - the enricher does not look up
+      // a picked place again, so these types were its only way to know). They
+      // travel with the pick and are never stored.
+      types: Array.isArray(p.types)
+        ? p.types.filter((t: unknown) => typeof t === "string" && /^[a-z_]{2,40}$/.test(t)).slice(0, 8)
+        : [],
     })).filter((p: { place_id: string; name: string }) => p.place_id && p.name);
     return json({ places });
   } catch (_) {

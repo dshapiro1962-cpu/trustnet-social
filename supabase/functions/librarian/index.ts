@@ -149,6 +149,11 @@ Deno.serve(async (req: Request) => {
     // The place the person picked from Google's list (v0.105.0), if any.
     // enrichOne keeps it only when it looks like a place id.
     place_id: String(body.place_id || "").slice(0, 300),
+    // ...and Google's types for that place, from the same list (1 Dec 2026).
+    // enrichOne reads them only alongside a picked place.
+    place_types: Array.isArray(body.place_types)
+      ? (body.place_types as unknown[]).filter((t) => typeof t === "string" && /^[a-z_]{2,40}$/.test(t)).slice(0, 8) as string[]
+      : [] as string[],
     // circle_name intentionally ABSENT — circles are provenance, not evidence.
     // Clients may still send it; it is ignored. See enrich_core PRODUCT LAW.
   };
@@ -176,9 +181,14 @@ Deno.serve(async (req: Request) => {
     if (!allowed) return err("not_yours", 403);
     input.name = String(row.name || "").slice(0, 200);
     input.location = String(row.location || "").slice(0, 120);
+    const asked = input.place_id;
     input.place_id = row.created_by === userId
-      ? (input.place_id || row.google_place_id || "")
+      ? (asked || row.google_place_id || "")
       : (row.google_place_id || "");
+    // Google's types belong to the pick they came with: they count only when
+    // the maker sent that pick now, so nobody else can file a shared item as
+    // something it is not.
+    if (!(row.created_by === userId && asked)) input.place_types = [];
     commitId = canId;
   }
   if (!input.name && !input.query_text) return err("name_or_query_required");

@@ -3085,7 +3085,7 @@ const NAME_PROMPT_FROM = Date.parse('2026-09-09T16:55:00Z');
 // The Trustnet business number, in one place: the invite join and the
 // sign-in both open WhatsApp with it.
 const TN_WA_NUMBER = '972587786049';
-const APP_VERSION = 'v0.106.0 · live';
+const APP_VERSION = 'v0.106.1 · live';
 (function(){ var e = document.getElementById('app-version-footer'); if (e) e.textContent = APP_VERSION; })();
 // The strip is the version marker now. Static "BETA" cannot break; the version
 // is driven by the constant so a bump can never silently stop showing.
@@ -7952,6 +7952,8 @@ function librarianCommit(canonicalId, opts) {
     query_text: opts.queryText || '',
     // The place the person picked (v0.105.0): kept as is, never searched again.
     place_id: can.googlePlaceId || '',
+    // ...and what Google's list said it is (v0.106.1), so it is filed as that.
+    place_types: (can.googlePlaceId && can._placeTypes) ? can._placeTypes : [],
   }).then(function(r) {
     can._classifying = false;
     if (r && r.error) {
@@ -8868,6 +8870,7 @@ function modalAddRec() {
   // THREE STEPS (v0.106.0): nothing picked, no photo, and one Google search
   // session for the whole sheet, so the typing of one search is billed as one.
   AppState._addPlaceId = '';
+  AppState._addPlaceTypes = [];
   AppState._addPhoto = null;
   AppState._addSession = uid();
   AR_PLACE_Q = '';
@@ -9000,6 +9003,7 @@ function arPlaceTyped(value) {
   const picked = document.getElementById('ar-place-picked');
   if (AppState._addPlaceId && picked && picked.getAttribute('data-name') !== v) {
     AppState._addPlaceId = '';
+    AppState._addPlaceTypes = [];
     picked.innerHTML = '';
     picked.removeAttribute('data-name');
   }
@@ -9021,7 +9025,8 @@ async function arPlaceSearch(q) {
   const places = (r && r.places) || [];
   list.innerHTML = places.map(function(p) {
     return '<button type="button" class="tn-place-opt" role="option" data-action="pick-ar-place"'
-      + ' data-place-id="' + esc(p.place_id) + '" data-name="' + esc(p.name) + '" data-where="' + esc(p.where || '') + '">'
+      + ' data-place-id="' + esc(p.place_id) + '" data-name="' + esc(p.name) + '" data-where="' + esc(p.where || '') + '"'
+      + ' data-types="' + esc((p.types || []).join(' ')) + '">'
       + '<b dir="auto">' + esc(p.name) + '</b>' + (p.where ? '<small dir="auto">' + esc(p.where) + '</small>' : '') + '</button>';
   }).join('');
 }
@@ -9032,6 +9037,9 @@ function arPickPlace(el) {
   if (n) n.value = name;
   if (l) l.value = arTownOf(el.getAttribute('data-where'));
   AppState._addPlaceId = el.getAttribute('data-place-id') || '';
+  // What Google says it is ("restaurant"), so it is filed as that (v0.106.1):
+  // sent with the pick, never stored.
+  AppState._addPlaceTypes = String(el.getAttribute('data-types') || '').split(' ').filter(Boolean);
   arClearPlaces();
   const picked = document.getElementById('ar-place-picked');
   if (picked) {
@@ -11010,7 +11018,10 @@ async function saveRecommendation(f) {
     // googlePlaceId reaches the database through the librarian's commit below
     // (requestClassify), never through saveCanonicals, whose upsert would
     // otherwise write it as null over an id the enricher had already found.
-    AppState.userCanonicals.push({ id: canId, type: 'place', name: name, category: cat, location: loc, imageEmoji: emojiMap[emoji] || '📌', imageUrl: AppState._ingestImage || '', websiteUrl: AppState._ingestUrl || null, googlePlaceId: f.placeId || '', externalLinks: {} });
+    // _placeTypes (v0.106.1) is Google's word for the picked place, carried to
+    // the librarian with the pick; saveCanonicals names its columns and never
+    // writes it.
+    AppState.userCanonicals.push({ id: canId, type: 'place', name: name, category: cat, location: loc, imageEmoji: emojiMap[emoji] || '📌', imageUrl: AppState._ingestImage || '', websiteUrl: AppState._ingestUrl || null, googlePlaceId: f.placeId || '', _placeTypes: f.placeId ? (f.placeTypes || []).slice(0, 8) : [], externalLinks: {} });
   }
   AppState._ingestUrl = null;
   AppState._ingestImage = null;
@@ -11088,7 +11099,7 @@ async function handleSaveRec() {
   // The place picked from Google's list, if one was (v0.106.0): it decides
   // whether this is a place already saved, and is filed as is.
   const saved = await saveRecommendation({ name: name, cat: cat, loc: loc, note: note, tags: tags, rating: rating, circleId: circleId,
-    placeId: AppState._addPlaceId || '' });
+    placeId: AppState._addPlaceId || '', placeTypes: AppState._addPlaceTypes || [] });
   if (!saved) return;
   // YOUR PHOTO, if you added one: after the save, so a photo that fails to
   // upload never costs you the recommendation. tnSavePhoto says if it failed.
