@@ -681,6 +681,28 @@ Added 1 Dec:
   sabotages, each caught - two only after they named the whole new line: the
   call alone also occurs in the Invite button
 
+Added 5 Dec:
+
+- `answer-split-sim.js` — an answer that names several things is stored as
+  several things (respond r2.11 + receive-response; the plan is the doc
+  "Answers with several things", dan ticked all three parts). dan typed seven
+  Paris places into the answer page's one box; it became ONE item, renamed
+  "Delit" by the filing and filed as a restaurant, the other six only in its
+  note. Now `receive-response` splits a TYPED list (comma, semicolon or line
+  break; never items sent from Saved) with a small model, and `keepAsTyped`
+  holds the model to the text: a name counts only if it is IN what was typed
+  and is stored as typed, and if anything typed is left over the answer is
+  kept whole. Each item is then filed on its own AFTER the reply
+  (`EdgeRuntime.waitUntil`; awaited where that is absent). The page shows one
+  example ("e.g. Hotel Montefiore") and "+ Add another", whose boxes go as
+  items; one name filled from Saved goes as an item too, so it is never split.
+  Runs the REAL receive-response in a vm (the filing HELD to make "thanked
+  first" certain) and the REAL respond.html in Chrome at 390px. Baselines
+  `fn-pre-split/` + `respond.pre-r2.11.html`; control fails 14 of 24; six
+  sabotages, each caught - **the first only after the sim counted EVERY answer
+  row**: without the "must be in what was typed" rule an invented name came
+  out as an EMPTY extra answer, which a filter on truthy names hid
+
 Added 6 Oct:
 
 - `version-check-sim.js` — the app notices when it is out of date and replaces

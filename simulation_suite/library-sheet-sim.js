@@ -74,7 +74,11 @@ console.log('== 1. receive-response: one answer, or a sheet of them ==\n');
 let norm = null;
 {
   // The REAL expression, lifted whole and run. Only the type annotation goes.
-  const at = recvSrc.indexOf('const items: Item[] =');
+  // `let` since 5 Dec (answer-split-sim): a typed list is split into separate
+  // items after this line, so the binding is reassigned. Either spelling is the
+  // same expression; the anchor that read only `const` skipped this section.
+  const m = recvSrc.match(/(?:const|let) items: Item\[\] =/);
+  const at = m ? m.index : -1;
   if (at > -1) {
     const end = recvSrc.indexOf('\n  if (!body.token', at);
     const js = recvSrc.slice(at, end).replace(': Item[]', '');

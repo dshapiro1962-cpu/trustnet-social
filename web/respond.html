@@ -290,6 +290,12 @@ button { color: inherit; }
   button { width:100%; background:var(--accent); color:var(--on-accent); border:none; border-radius:8px; padding:14px; font-size:16px; font-weight:600; cursor:pointer; }
   button:hover { background:var(--accent); }
   button:disabled { opacity:0.5; cursor:not-allowed; }
+  /* ONE THING A BOX (r2.11, 5 Dec 2026): "+ Add another" puts a further name
+     box under the first. A plain word-button, not the page's full-width one. */
+  #rec-names input { margin-bottom:8px; }
+  #rec-names { margin-bottom:10px; }
+  button.add-another { width:auto; background:none; color:var(--accent-fg); padding:4px 0; margin:0 0 16px; font-size:14px; font-weight:700; }
+  button.add-another:hover { background:none; }
   .state { text-align:center; padding:40px 28px 32px; }
   .state-icon { font-size:44px; margin-bottom:14px; }
   .state-title { font-size:20px; font-weight:800; color:var(--ink-2); margin-bottom:8px; }
@@ -335,7 +341,12 @@ button { color: inherit; }
     <div id="rec-url-msg" style="font-size:11.5px;margin:6px 0 0;min-height:1em;"></div>
 
     <label for="rec-name">What do you recommend?</label>
-    <input id="rec-name" placeholder="e.g. A. Wong, Demon Copperhead, Hotel Montefiore" maxlength="120">
+    <!-- ONE THING A BOX (r2.11). The example used to read "e.g. A. Wong, Demon
+         Copperhead, Hotel Montefiore" - three things in a row with commas,
+         which is how dan came to type seven Paris places into one box (5 Dec).
+         A list typed here still works: receive-response splits it. -->
+    <div id="rec-names"><input id="rec-name" placeholder="e.g. Hotel Montefiore" maxlength="120"></div>
+    <button type="button" class="add-another" id="add-another">+ Add another</button>
     <label for="rec-location">Location (optional)</label>
     <input id="rec-location" placeholder="e.g. London, UK" maxlength="80">
     <label for="rec-note">Your note</label>
@@ -352,7 +363,7 @@ button { color: inherit; }
       </span>
     </label>
     <button id="submit-btn">Send recommendation</button>
-    <div style="font-size:9px;color:var(--muted);text-align:center;margin-top:10px;">r2.10</div>
+    <div style="font-size:9px;color:var(--muted);text-align:center;margin-top:10px;">r2.11</div>
   </div>
 
   <!-- Rich thank-you + conversion -->
@@ -399,7 +410,7 @@ window.TRUSTNET_CONFIG = {
 const CFG = window.TRUSTNET_CONFIG || {};
 const SUPABASE_FUNCTIONS_URL = CFG.FUNCTIONS_URL || window.TRUSTNET_FUNCTIONS_URL || "https://YOUR_PROJECT.supabase.co/functions/v1";
 const APP_URL = CFG.APP_URL || "https://trustnetsocial.com";
-const RESPOND_VERSION = "r2.10";
+const RESPOND_VERSION = "r2.11";
 const LIB_DEBUG = new URLSearchParams(location.search).get("debug") === "1";
 function dbg(line) {
   if (!LIB_DEBUG) return;
@@ -637,6 +648,7 @@ document.addEventListener("click", (e) => {
   const it = libMatches[parseInt(row.dataset.libI, 10)];
   if (!it) return;
   $("rec-name").value = it.name;
+  libFilledName = it.name;
   $("rec-location").value = it.location;
   $("rec-note").value = it.note;
   $("lib-search").value = it.name;
@@ -705,21 +717,44 @@ function shareWords(name) {
     + " circles who like this kind of thing. Untick to send it to " + (known ? name : "them") + " only.";
 }
 
+// ONE THING A BOX (r2.11, 5 Dec 2026). "+ Add another" adds a name box under
+// the last one, and puts the cursor in it. The town and the note below are
+// shared by every name.
+let libFilledName = "";
+$("add-another").addEventListener("click", () => {
+  const boxes = document.querySelectorAll("#rec-names input");
+  if (boxes.length >= 20) return;        // receive-response takes at most 20
+  const inp = document.createElement("input");
+  inp.className = "rec-name-more";
+  inp.maxLength = 120;
+  inp.setAttribute("dir", "auto");
+  inp.placeholder = "Another one";
+  $("rec-names").appendChild(inp);
+  inp.focus();
+});
+
 $("submit-btn").addEventListener("click", async () => {
-  const recName = $("rec-name").value.trim();
+  const names = Array.prototype.map.call(document.querySelectorAll("#rec-names input"), (b) => b.value.trim())
+    .filter(Boolean);
+  const recName = names[0] || "";
   if (!recName) { $("rec-name").focus(); return; }
+  const loc = $("rec-location").value.trim();
+  const note = $("rec-note").value.trim();
+  // Several boxes go as separate items. So does one name filled from Saved
+  // and left as it was: it is a saved item, and items are never split (a saved
+  // "Hotel X, Paris" must stay whole). One typed name goes as before, and the
+  // server splits it if it turns out to be a list.
+  const asItems = names.length > 1 || (libFilledName && recName === libFilledName);
+  const payload = asItems
+    ? { token, items: names.map((n) => ({ rec_name: n, rec_location: loc, rec_note: note })) }
+    : { token, rec_name: recName, rec_location: loc, rec_note: note };
   $("submit-btn").disabled = true;
   $("submit-btn").textContent = "Sending…";
   try {
     const res = await fetch(`${SUPABASE_FUNCTIONS_URL}/receive-response`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        token,
-        rec_name: recName,
-        rec_location: $("rec-location").value.trim(),
-        rec_note: $("rec-note").value.trim(),
-      }),
+      body: JSON.stringify(payload),
     });
     const data = await res.json();
     if (res.ok && data.success) {

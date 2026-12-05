@@ -20,7 +20,8 @@ function makeCtx(opts) {
   const byId = {};
   ['loading','form-view','thanks-view','error-view','ask-from','ask-text','rec-name','rec-location','rec-note',
    'submit-btn','thanks-title','thanks-body','convert-badge','convert-headline','convert-body','convert-btn',
-   'error-title','error-body','lib-strip','lib-search','lib-results','lib-filled','lib-debug'].forEach(id => {
+   'error-title','error-body','lib-strip','lib-search','lib-results','lib-filled','lib-debug',
+   'rec-names','add-another'].forEach(id => {
     const e = el(); e.classList._p = e; byId[id] = e;
   });
   byId['form-view']._cls.hidden = true; byId['thanks-view']._cls.hidden = true;
@@ -45,6 +46,8 @@ function makeCtx(opts) {
     document: {
       getElementById: (id) => byId[id] || (id === 'rec-url' ? (byId[id] = { value: '', addEventListener() {}, style: {}, classList: { add() {}, remove() {}, toggle() {} } }) : null),   // r2.8's link box
       querySelector: (sel) => (ctx.__qs && ctx.__qs[sel]) ? ctx.__qs[sel] : null,
+      // r2.11: the page reads its name boxes as '#rec-names input'; this fake has one.
+      querySelectorAll: (sel) => (sel === '#rec-names input' ? [byId['rec-name']] : []),
       addEventListener(ev, fn) { (docHandlers[ev] = docHandlers[ev] || []).push(fn); }
     },
     fetch: async (url, init2) => {
@@ -129,9 +132,14 @@ const clickSubmit = async (ctx) => {
     && c.__byId['lib-results'].innerHTML === '');
   c.__byId['rec-note'].value = 'מאבחנת מעולה — תגידי שדן שלח אותך';
   await clickSubmit(c); await tick();
-  ck('submit: edited prefill posted through normal flow', c.__submitBody
-    && c.__submitBody.rec_name === 'ד"ר ליאורה פלדמן'
-    && c.__submitBody.rec_note === 'מאבחנת מעולה — תגידי שדן שלח אותך'
+  // r2.11 (5 Dec 2026): a name filled from Saved and left as it was goes as ONE
+  // ITEM, on purpose - the server splits typed lists, and items are never split,
+  // so a saved "Hotel X, Paris" stays whole (answer-split-sim). Same name, same
+  // edited note, now inside items[0].
+  const sb0 = c.__submitBody && Array.isArray(c.__submitBody.items) ? c.__submitBody.items : [];
+  ck('submit: edited prefill posted through normal flow', sb0.length === 1
+    && sb0[0].rec_name === 'ד"ר ליאורה פלדמן'
+    && sb0[0].rec_note === 'מאבחנת מעולה — תגידי שדן שלח אותך'
     && !c.__byId['thanks-view']._cls.hidden);
   // RETIRED 8 Nov 2026: the pitch is no longer decided by a session in THIS browser
 // but by the server (answerer_on_trustnet) - on purpose, after dan's own session
