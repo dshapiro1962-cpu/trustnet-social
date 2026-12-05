@@ -15,6 +15,7 @@
 // ============================================================================
 import { adminClient, userClient, getUserId, json, err, handleOptions } from "../_shared/utils.ts";
 import { libraryRecall } from "../_shared/library_recall.ts";
+import { categoryForTypes } from "../_shared/enrich_core.ts";
 
 const CATEGORIES = ["dining","travel","healthcare","home","culture","hobbies","professional","other"];
 // sheet-v5: own-library recall moved onto search_library_hybrid + rerank
@@ -123,14 +124,9 @@ async function resolvePlace(name: string, hint: string): Promise<
     const d = await r.json();
     const hit = (d.results || [])[0];
     if (!hit) return null;
-    const types: string[] = hit.types || [];
-    let category: string | null = null;
-    if (types.some((t) => ["restaurant","cafe","bar","bakery","food","meal_takeaway"].includes(t))) category = "dining";
-    else if (types.some((t) => ["lodging","travel_agency","airport","tourist_attraction","natural_feature"].includes(t))) category = "travel";
-    else if (types.some((t) => ["doctor","hospital","dentist","pharmacy","physiotherapist","health"].includes(t))) category = "healthcare";
-    else if (types.some((t) => ["museum","art_gallery","movie_theater","library","church","synagogue"].includes(t))) category = "culture";
-    else if (types.some((t) => ["gym","park","stadium","campground","ski_resort"].includes(t))) category = "hobbies";
-    else if (types.some((t) => ["plumber","electrician","painter","roofing_contractor","locksmith","moving_company"].includes(t))) category = "home";
+    // The shared rule (5 Dec 2026). This file kept a copy of its own, with
+    // "tourist attraction" read before "museum", so a museum came back travel.
+    const category = categoryForTypes(hit.types || []);
     return {
       name: hit.name || name,
       location: hit.formatted_address || "",

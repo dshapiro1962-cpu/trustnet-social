@@ -304,12 +304,21 @@ export async function resolvePlace(name: string, hint: string): Promise<
 // arrive by: a text search (resolvePlace) and a place the person picked from
 // Google's list (enrichOne, 1 Dec 2026). The category is ours, a word chosen
 // from Google's types; the types themselves are never stored.
+// WHAT GOOGLE SAYS A PLACE IS, AS ONE OF OUR EIGHT. THE SPECIFIC BEFORE THE
+// GENERAL (5 Dec 2026): Google calls Musée Grévin a museum AND a tourist
+// attraction, and "tourist attraction" was read first, so it was filed as
+// travel. A hotel comes first (hotels often carry restaurant too); a museum, a
+// gallery or a church before the attraction it also is; a park that is an
+// attraction is somewhere to go (travel), a park alone is a hobby. ONE RULE:
+// resolvePlace, a picked place and build-sheet all call this.
 export function categoryForTypes(types: string[]): string | null {
   const t = Array.isArray(types) ? types : [];
+  // No type annotations inside this body: enrich-anchor-sim runs it as plain JS.
+  if (t.some((x) => ["lodging"].includes(x))) return "travel";
   if (t.some((x) => ["restaurant","cafe","bar","bakery","food","meal_takeaway"].includes(x))) return "dining";
-  if (t.some((x) => ["lodging","travel_agency","airport","tourist_attraction","natural_feature","ski_resort"].includes(x))) return "travel";
   if (t.some((x) => ["doctor","hospital","dentist","pharmacy","physiotherapist","health"].includes(x))) return "healthcare";
   if (t.some((x) => ["museum","art_gallery","movie_theater","library","church","synagogue"].includes(x))) return "culture";
+  if (t.some((x) => ["travel_agency","airport","ski_resort","tourist_attraction","natural_feature"].includes(x))) return "travel";
   if (t.some((x) => ["gym","park","stadium","campground"].includes(x))) return "hobbies";
   if (t.some((x) => ["plumber","electrician","painter","roofing_contractor","locksmith","moving_company"].includes(x))) return "home";
   return null;

@@ -722,6 +722,31 @@ Added 5 Dec:
   each caught. `suggestions-sim`'s check "the answer page SENDS the value"
   had read the copy and passed; pointed at the real page on 8 Nov it failed
   unseen (item 16)
+- `inbox-answers-sim.js` — an answer of several things is ONE Inbox card, and
+  every answer is drawn and linked by what the thing IS (v0.107.0 +
+  enrich_core + build-sheet; dan: "go"). The first real split answer (seven
+  Paris places, 5 Dec) showed three faults: seven cards each repeating who and
+  the question, plus the "answered with 7" notification line; Jardin du
+  Luxembourg looking like a hotel - its kind was right ("public garden") but
+  **THE PICTURE READ THE SHARED TYPE, AND TRAVEL WAS DRAWN AS A BED**, and
+  Google's "tourist attraction" was read before "museum"; and no links in the
+  Inbox, while the answer sheet and the question screen took theirs from the
+  CIRCLE (dd's is dining) and Saved offered Booking for the garden. Now: one
+  card per person per question, the notification line left out; the picture
+  from the kind first (`tnPicKind`), travel a pin; links from the item
+  (`itemFindLinks`) everywhere an answer is shown - Maps by Google's id
+  (`query_place_id`), Booking only for somewhere to stay; each answer's item
+  arrives with the answer (`querySelect()`, through the shared
+  `CANONICAL_FIELDS` - a star would carry the embedding, and
+  `field-contract-sim` fails on a hand-written list, as it did on the first
+  draft); `categoryForTypes` reads the specific before the
+  general, and build-sheet's own copy of it is gone. Runs the REAL
+  `categoryForTypes` and the REAL app signed in as dd against a server that,
+  like PostgREST, returns an answer's item only when asked; the seven items
+  are the live rows. Baselines `pre-v0.107.0/` + `fn-pre-type-order/`;
+  control fails 23 of 34 (and shows the old answer sheet drawing the garden
+  with a bed and Booking); eight sabotages, each counted once, each caught.
+  `--shot=FILE` saves a picture of the card
 
 Added 6 Oct:
 

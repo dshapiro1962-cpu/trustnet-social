@@ -1476,6 +1476,14 @@ body {
 .tn-ib-a { display: flex; align-items: center; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
 .tn-ib.is-new .tn-ib-l1::after { content: "NEW"; margin-left: 6px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.06em; color: var(--accent-fg); background: var(--accent-soft); border-radius: 8px; padding: 2px 6px; vertical-align: 2px; }
 .tn-ib-inset { display: flex; align-items: center; gap: 11px; margin-top: 10px; padding: 9px 11px; border-radius: 14px; background: var(--field); }
+/* v0.107.0: several things in one answer card, each with its links and its Save. */
+/* The picture, the name and Save on one line; the links on a line of their own */
+/* under the name and Save, so two fit side by side on a phone. */
+.tn-ib-thing { display: grid; grid-template-columns: auto 1fr auto; column-gap: 11px; row-gap: 7px; align-items: center; }
+.tn-ib-thing + .tn-ib-thing { margin-top: 6px; }
+.tn-ib-thing > .tn-ib-links { grid-column: 2 / 4; display: flex; gap: 6px; flex-wrap: wrap; }
+/* On the card's grey a secondary button is the same grey: give it the page's. */
+.tn-ib-links .btn { padding: 4px 11px; font-size: 12px; background: var(--surface); }
 
 .tn-menu-prof > svg { width: 18px; height: 18px; color: var(--muted); flex: none; }
 .tn-home { max-width: 720px; }
@@ -2376,7 +2384,36 @@ async function fnGet(name, qs) {
 function mapResponse(r) {
   return { id: r.id, contactId: r.member_id, isAnonymous: !!r.is_anonymous, degree: r.degree || 1,
     recName: r.rec_name, recNote: r.rec_note, recLoc: r.rec_location, recEmoji: r.rec_emoji || '📌',
-    savedToLibrary: !!r.saved_to_library, respondedAt: r.responded_at };
+    savedToLibrary: !!r.saved_to_library, respondedAt: r.responded_at,
+    // THE THING THE ANSWER IS ABOUT (v0.107.0), fetched with the answer in the
+    // same request (querySelect). It is what the Inbox and the answer sheet draw
+    // its picture and its links from - what it IS, not which circle was asked.
+    canonicalId: r.canonical_id || null,
+    can: r.canonicals ? mapCanonical(r.canonicals) : null };
+}
+
+// A canonical row as the app holds it. One map, used for your own items and
+// for the things your answers are about.
+function mapCanonical(c) {
+  return { id:c.id, type:c.type, name:c.name, category:c.category||'',
+    location:c.location||'', description:c.description||'', imageEmoji:c.image_emoji||'📌', googleUrl:c.google_url,
+    websiteUrl:c.website_url, linkedinUrl:c.linkedin_url,
+    primaryCategory:c.primary_category||'', aiTags:c.ai_tags||[], imageUrl:c.image_url||'',
+    phone:c.phone||'',
+    kind:c.kind||'',
+    // Google's id for the place (0064): how the same place is known whatever
+    // it is called. Set by the enricher, or by the person's pick in the add flow.
+    googlePlaceId:c.google_place_id||'',
+    hasSearchDoc:!!c.search_doc,
+    createdBy:c.created_by||null };
+}
+
+// Your questions, each answer with the thing it is about, through the ONE
+// field list for an embedded canonical - never a star for the item, which would carry
+// every item's 1536-number embedding. A function, not a constant: the list is
+// declared further down, and a constant here would read it before it exists.
+function querySelect() {
+  return '*, query_responses!query_id(*, canonicals(' + CANONICAL_FIELDS + '))';
 }
 
 // ═══ MEMBER FIELD MAP — ONE LIST, BOTH DIRECTIONS (v0.46.0) ═════════════════
@@ -2571,20 +2608,10 @@ async function loadUserData() {
     const extra = await sb.from('canonicals').select('*').in('id', missing);
     canRows = canRows.concat(extra.data || []);
   }
-  AppState.userCanonicals = canRows.map(function(c){ return { id:c.id, type:c.type, name:c.name, category:c.category||'',
-    location:c.location||'', description:c.description||'', imageEmoji:c.image_emoji||'📌', googleUrl:c.google_url,
-    websiteUrl:c.website_url, linkedinUrl:c.linkedin_url,
-    primaryCategory:c.primary_category||'', aiTags:c.ai_tags||[], imageUrl:c.image_url||'',
-    phone:c.phone||'',
-    kind:c.kind||'',
-    // Google's id for the place (0064): how the same place is known whatever
-    // it is called. Set by the enricher, or by the person's pick in the add flow.
-    googlePlaceId:c.google_place_id||'',
-    hasSearchDoc:!!c.search_doc,
-    createdBy:c.created_by||null }; });
+  AppState.userCanonicals = canRows.map(mapCanonical);
 
   // queries + responses
-  const qs = await sb.from('queries').select('*, query_responses!query_id(*)').eq('sent_by', CURRENT_UID).order('sent_at');
+  const qs = await sb.from('queries').select(querySelect()).eq('sent_by', CURRENT_UID).order('sent_at');
   AppState.userQueries = (qs.data || []).map(function(q){ return { id:q.id, circleId:q.circle_id, text:q.text,
     degree:q.degree||1, status:q.status||'sent', sentAt:q.sent_at,
     resolvedAt:q.resolved_at||null, chosenResponseId:q.chosen_response_id||null,
@@ -3085,7 +3112,7 @@ const NAME_PROMPT_FROM = Date.parse('2026-09-09T16:55:00Z');
 // The Trustnet business number, in one place: the invite join and the
 // sign-in both open WhatsApp with it.
 const TN_WA_NUMBER = '972587786049';
-const APP_VERSION = 'v0.106.3 · live';
+const APP_VERSION = 'v0.107.0 · live';
 (function(){ var e = document.getElementById('app-version-footer'); if (e) e.textContent = APP_VERSION; })();
 // The strip is the version marker now. Static "BETA" cannot break; the version
 // is driven by the constant so a bump can never silently stop showing.
@@ -4458,7 +4485,7 @@ function renderQuerySent(qs) {
       + '</div>'
       + '<div style="font-size:12px;color:var(--ink-2);line-height:1.6;margin-bottom:10px;">' + esc(resp.recNote) + '</div>'
       + (resp.recTags && resp.recTags.length ? '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px;">' + resp.recTags.slice(0,3).map(function(t){return'<span style="font-size:10px;padding:2px 8px;border-radius:10px;background:var(--accent-soft);color:var(--muted);">#'+esc(t)+'</span>';}).join('') + '</div>' : '')
-      + respFindLinks(resp.recName, resp.recLoc, qs.circleId)
+      + answerLinksHtml(resp)
       + '<div class="response-actions" style="display:flex;gap:8px;flex-wrap:wrap;">'
       + (alreadySaved
         ? '<span style="font-size:12px;color:var(--accent-fg);font-weight:600;">✓ Saved</span>'
@@ -5023,13 +5050,22 @@ function renderInbox() {
         + tnAvatar(it.who, 'md')
         + '<div class="tn-row-b">'
         + '<p class="tn-ib-l1" dir="auto"><b>' + esc(it.who) + '</b> answered <b>' + esc(it.queryText) + '</b></p>'
-        + '<p class="tn-t2">' + esc(when) + '</p>'
-        + '<div class="tn-ib-inset">' + tnTile(it.recName, '', '', 38)
-        + '<span class="tn-t1" style="font-size:15px;" dir="auto">' + esc(it.recName) + '</span></div>'
+        + '<p class="tn-t2">' + esc(when) + (it.things.length > 1 ? ' \u00b7 ' + it.things.length + ' recommendations' : '') + '</p>'
+        // Each thing: its picture and name, its own links (from the thing
+        // itself, as in Saved), and its own Save.
+        + it.things.map(function(t) {
+            const can = respCan(t.resp);
+            const links = answerFindLinks(t.resp);
+            return '<div class="tn-ib-inset tn-ib-thing">'
+              + tnTile(t.recName, can ? tnPicKind(can) : '', '', 38)
+              + '<span class="tn-t1" style="font-size:15px;white-space:normal;" dir="auto">' + esc(t.recName) + '</span>'
+              + (t.saved
+                  ? '<span class="tn-done">\u2713 Saved</span>'
+                  : '<button class="btn btn-primary btn-sm" data-action="save-to-library" data-resp-id="' + esc(t.respId) + '">Save</button>')
+              + (links ? '<div class="tn-ib-links">' + links + '</div>' : '')
+              + '</div>';
+          }).join('')
         + '<div class="tn-ib-a">'
-        + (it.saved
-            ? '<span class="tn-done">\u2713 Saved</span>'
-            : '<button class="btn btn-primary btn-sm" data-action="save-to-library" data-resp-id="' + esc(it.respId) + '">Save</button>')
         + '<button class="btn btn-ghost btn-sm" data-action="open-sheet" data-query-id="' + esc(it.queryId) + '">Answer sheet</button>'
         + '</div></div></div>';
     }
@@ -5151,7 +5187,7 @@ function sheetLibRow(p, tick) {
       ? '<button type="button" class="tn-sheet-pick" data-action="sheet-tick" data-rec-id="' + esc(rec.id) + '">'
         + '<span class="tn-tick' + (off ? ' off' : '') + '">' + tnIcon('check', 2.6) + '</span>'
       : '<div class="tn-sheet-it">')
-    + tnTile(can.name, can.primaryCategory, can.imageUrl, 46, rec.photoPath)
+    + tnTile(can.name, tnPicKind(can), can.imageUrl, 46, rec.photoPath)
     + '<span class="tn-row-b">'
     + '<span class="tn-t1" style="display:block;white-space:normal;" dir="auto">' + esc(can.name) + '</span>'
     + (facts ? '<span class="tn-t2" style="display:block;white-space:normal;" dir="auto">' + esc(facts) + '</span>' : '')
@@ -5646,6 +5682,26 @@ function sheetShellHtml(q, inner) {
     + '</div>';
 }
 
+// The thing a sheet row is about: your own saved item (rec_id - the sheet also
+// sets it when an answer names something you hold), or the thing an answer to
+// this question is about, matched by name as the sheet gives it.
+function sheetNorm(s) { return String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); }
+function sheetItemCan(it) {
+  if (it.rec_id) {
+    const rec = (AppState.userRecs || []).find(function(r) { return r.id === it.rec_id; });
+    const own = rec ? AppState.canonicalById(rec.canonicalId) : null;
+    if (own) return own;
+  }
+  const s = AppState._sheet;
+  const q = s ? (AppState.userQueries || []).find(function(x) { return x.id === s.queryId; }) : null;
+  const key = sheetNorm(it.name);
+  if (!q || !key) return null;
+  const resp = (q.responses || []).find(function(r) {
+    return sheetNorm(r.recName) === key || (r.can && sheetNorm(r.can.name) === key);
+  });
+  return respCan(resp);
+}
+
 function sheetItemHtml(it, idx) {
   // ONE ROW PER THING (v0.95.0): what it is, who said it, in their words.
   let sourceLine;
@@ -5660,9 +5716,13 @@ function sheetItemHtml(it, idx) {
   const notes = (it.notes || []).map(function(n) {
     return '<p class="tn-quote" dir="auto"><span style="font-style:normal;font-family:inherit;font-weight:700;color:var(--muted);">' + esc(n.by) + ':</span> \u201c' + esc(n.note) + '\u201d</p>';
   }).join('');
-  const links = domFindLinks(it.name || '', it.location || '', it.category || '', it.primary_category || '', it.ai_tags || it.tags || []);
+  // From the thing itself (v0.107.0), as in Saved and the Inbox. The sheet's own
+  // category is the AI's reading of the answer inside the question's frame:
+  // Jardin du Luxembourg came out travel, so it wore a bed and offered Booking.
+  const can = sheetItemCan(it);
+  const links = can ? itemFindLinks(can, null, null) : plainFindLinks(it.name || '', it.location || '');
   return '<div class="tn-sheet-it">'
-    + tnTile(it.name, it.category || 'other', null, 46)
+    + tnTile(it.name, can ? tnPicKind(can) : (it.category || 'other'), null, 46)
     + '<div class="tn-row-b">'
     + '<p class="tn-t1" dir="auto" style="white-space:normal;">' + esc(it.name) + stars + '</p>'
     + '<p class="tn-t2" dir="auto" style="white-space:normal;">' + (it.location ? esc(it.location) + ' \u00b7 ' : '') + sourceLine + '</p>'
@@ -5846,7 +5906,7 @@ function renderHistoryDetail() {
           + (resp.recTags && resp.recTags.length ? '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px;">'
               + resp.recTags.slice(0,3).map(function(t){return'<span style="font-size:10px;padding:2px 8px;border-radius:10px;background:var(--accent-soft);color:var(--muted);">#'+esc(t)+'</span>';}).join('')
               + '</div>' : '')
-          + respFindLinks(resp.recName, resp.recLoc, q.circleId)
+          + answerLinksHtml(resp)
           + '<div class="response-actions" style="display:flex;gap:8px;flex-wrap:wrap;">'
           + (alreadySaved
               ? '<span style="font-size:12px;color:var(--accent-fg);font-weight:600;">✓ Saved</span>'
@@ -5913,16 +5973,41 @@ const CAT_HUES = {
 // WHAT KIND OF THING, AS A PICTURE (v0.101.0). One of the eight shared types,
 // or a word the interest vocabulary knows (restaurant, hotel, book...), gets a
 // drawing; anything else keeps its first letter. '' when there is no drawing.
-const TN_TYPE_ICON = { dining: 'fork', travel: 'bed', culture: 'book', home: 'house', healthcare: 'heart', hobbies: 'star', professional: 'case' };
+// TRAVEL IS A PIN, NOT A BED (v0.107.0). dan, 5 Dec: Jardin du Luxembourg
+// "was classified as a hotel". It was not - its kind is "public garden" - but
+// every travel item was drawn with a bed, so a garden, a museum and an airport
+// all looked like hotels. A bed now means a hotel, said by the kind.
+const TN_TYPE_ICON = { dining: 'fork', travel: 'pin', culture: 'book', home: 'house', healthcare: 'heart', hobbies: 'star', professional: 'case' };
 const TN_INTEREST_ICON = { restaurant: 'fork', cafe: 'cup', bar: 'glass', hotel: 'bed', destination: 'pin', ski: 'pin',
   book: 'book', shop: 'bag', product: 'bag', service: 'case', tradesperson: 'case', doctor: 'heart' };
+// Places to go that the interest vocabulary does not name. For the PICTURE
+// only: INTEREST_MAP decides which circles a suggestion may reach, and is not
+// widened for a drawing.
+const TN_PLACE_WORDS = ['garden', 'gardens', 'park', 'monument', 'landmark', 'palace', 'castle', 'cathedral', 'church',
+  'square', 'bridge', 'tower', 'viewpoint', 'zoo', 'aquarium', 'village', 'attraction',
+  'גן', 'פארק', 'ארמון', 'טירה'];
+function tnIsPlaceWord(c) {
+  const k = ' ' + String(c || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
+  return TN_PLACE_WORDS.some(function(w) { return k.indexOf(' ' + w + ' ') >= 0; });
+}
 function tnKindIcon(cat) {
   const c = String(cat || '').toLowerCase().trim();
   if (!c) return '';
   if (TN_TYPE_ICON[c]) return TN_TYPE_ICON[c];
   const hits = interestsForKind(c);
   for (let i = 0; i < hits.length; i++) if (TN_INTEREST_ICON[hits[i]]) return TN_INTEREST_ICON[hits[i]];
+  if (tnIsPlaceWord(c)) return 'pin';
   return '';
+}
+// WHAT A THING'S PICTURE IS DRAWN FROM (v0.107.0): what it IS - its kind - when
+// the kind says, and the shared type only when it does not. "hotel du palais
+// bourbon" is kind hotel with the shared type dining (the AI followed a question
+// about restaurants), so it showed a fork; Jardin du Luxembourg is a public
+// garden, and showed the travel bed.
+function tnPicKind(can) {
+  const kind = String((can && can.kind) || '').trim();
+  if (kind && tnKindIcon(kind)) return kind;
+  return (can && (can.primaryCategory || can.primary_category)) || '';
 }
 // ...and its colour follows the same reading: a restaurant is food, whatever
 // the word, so it is food's colour. A word of your own keeps a colour of its own.
@@ -5933,6 +6018,7 @@ function tnKindType(cat) {
   if (!c || CAT_HUES[c]) return c;
   const hits = interestsForKind(c);
   for (let i = 0; i < hits.length; i++) if (TN_INTEREST_TYPE[hits[i]]) return TN_INTEREST_TYPE[hits[i]];
+  if (tnIsPlaceWord(c)) return 'travel';
   return cat;
 }
 // ═══ YOUR OWN PHOTO (0065, v0.106.0) ═══════════════════════════════════════
@@ -6064,8 +6150,11 @@ function tnTile(name, cat, imageUrl, px, photoPath) {
 // inbox and "skiing" in the library - a shared renderer reading different data.
 // Sharing the function without sharing the query just moves the divergence one
 // layer down.
-const CANONICAL_FIELDS = 'name, kind, category, location, image_emoji, '
-  + 'primary_category, website_url, google_url, image_url, search_doc';
+// v0.107.0: an answer's item is embedded too (querySelect), and is drawn and
+// linked from these: its id, type, tags, Google id and the rest mapCanonical reads.
+const CANONICAL_FIELDS = 'id, type, name, kind, category, location, description, image_emoji, '
+  + 'primary_category, ai_tags, website_url, google_url, linkedin_url, image_url, phone, google_place_id, '
+  + 'created_by, search_doc';
 
 // ONE SHAPE FOR A CANONICAL, WHICHEVER DOOR IT CAME THROUGH.
 //
@@ -6114,11 +6203,20 @@ function itemFindLinks(can, rec, circle) {
   // kind is absent on 72 of 146 canonicals, so the shared category is allowed
   // as a LAST resort - never ahead of kind, and never to override the rule above.
   const fallback = kinds.length ? '' : (f.category || (circle && circle.domain) || '');
+  // A PLACE GOOGLE KNOWS IS A PLACE (v0.107.0), with or without a town typed:
+  // "musee de count" came back with no location and a place id.
+  const isPlace = !!(f.location || can.googlePlaceId);
+  // BOOKING IS FOR SOMEWHERE TO STAY (v0.107.0): a hotel, a ski resort, a town
+  // or a region. Not a garden or a museum - Jardin du Luxembourg was offered
+  // "Find on Booking" because its shared type is travel (dan, 5 Dec).
+  const stay = has('hotel') || has('ski') || tnIsStayWord(can.kind || '')
+    || (!can.kind && /\b(hotel|hostel)\b|מלון/i.test(f.name));
   let out = '';
 
-  if (has('book') || fallback === 'culture' || can.type === 'content') {
+  // A place on Google's map is not a book, whatever its shared type says.
+  if (has('book') || (fallback === 'culture' && !can.googlePlaceId) || can.type === 'content') {
     out += extLink('https://www.amazon.com/s?k=' + name, 'Find on Amazon');
-  } else if (!f.location) {
+  } else if (!isPlace) {
     // NOT A PLACE. It is a thing, or a person we have no address for. Offering
     // a map for it is nonsense, and offering a hotel booking is worse.
     if (fallback === 'professional' || has('doctor') || has('service')) {
@@ -6128,16 +6226,10 @@ function itemFindLinks(can, rec, circle) {
     } else {
       out += extLink('https://www.google.com/search?q=' + name + '&tbm=shop', 'Find to buy');
     }
-  } else if (has('hotel') || has('destination') || has('ski') || fallback === 'travel') {
-    out += extLink('https://www.booking.com/searchresults.html?ss=' + withPlace, 'Find on Booking');
-    if (!can.googleUrl) {
-      out += extLink('https://www.google.com/maps/search/?api=1&query=' + withPlace, 'Google Maps');
-    }
   } else {
+    if (stay) out += extLink('https://www.booking.com/searchresults.html?ss=' + withPlace, 'Find on Booking');
     // It has a place, so a map is always useful whatever it is.
-    if (!can.googleUrl) {
-      out += extLink('https://www.google.com/maps/search/?api=1&query=' + withPlace, 'Google Maps');
-    }
+    if (!can.googleUrl) out += extLink(mapsUrlFor(can), 'Google Maps');
   }
 
   // Always last, always useful: the thing plus wherever it is, or failing that
@@ -6148,6 +6240,46 @@ function itemFindLinks(can, rec, circle) {
   out += extLink('https://www.google.com/search?q='
     + encodeURIComponent(f.name + (disambig ? ' ' + disambig : '')), 'Search Google');
   return out;
+}
+
+// Somewhere you would stay: a town, a region, an island, a resort.
+function tnIsStayWord(kind) {
+  const k = ' ' + String(kind || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
+  return ['city', 'town', 'village', 'region', 'island', 'resort', 'country',
+    'עיר', 'כפר', 'אי'].some(function(w) { return k.indexOf(' ' + w + ' ') >= 0; });
+}
+
+// GOOGLE MAPS OPENS THE PLACE ITSELF when Google has confirmed it (v0.107.0):
+// the place id (0064) is the one thing of Google's we keep, and this is what it
+// is for. Without one, a search for the name and the town.
+function mapsUrlFor(can) {
+  const f = canonFacts(can);
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(f.name + (f.location ? ' ' + f.location : ''))
+    + (can.googlePlaceId ? '&query_place_id=' + encodeURIComponent(can.googlePlaceId) : '');
+}
+
+// THE THING AN ANSWER IS ABOUT, AND ITS LINKS (v0.107.0). dan, 5 Dec: "why not
+// add the link to google google maps booking and whatever to the answers in the
+// inbox why wait to the saved or answer sheet". An answer's links come from the
+// thing it names, as Saved's do (itemFindLinks) - never from the circle that
+// was asked: a garden named in a dining circle got restaurant links. Until its
+// item has loaded, the name and town alone: Maps if there is a town, and Google.
+function respCan(resp) {
+  if (!resp) return null;
+  return resp.can || (resp.canonicalId ? AppState.canonicalById(resp.canonicalId) : null) || null;
+}
+function plainFindLinks(name, loc) {
+  if (!name) return '';
+  return (loc ? extLink('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(name + ' ' + loc), 'Google Maps') : '')
+    + extLink('https://www.google.com/search?q=' + encodeURIComponent(name + (loc ? ' ' + loc : '')), 'Search Google');
+}
+function answerFindLinks(resp) {
+  const can = respCan(resp);
+  return can ? itemFindLinks(can, null, null) : plainFindLinks(resp.recName || '', resp.recLoc || '');
+}
+function answerLinksHtml(resp) {
+  const links = answerFindLinks(resp);
+  return links ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' + links + '</div>' : '';
 }
 
 // THE FACTS LINE. Every card that names an item uses this, so a field cannot be
@@ -7411,7 +7543,7 @@ function renderTriageTray() {
           : 'background:var(--surface);color:var(--ink-2);border:1px solid var(--line-strong);')
         + '">' + (isSug ? '\u2605 ' : '') + esc(c.name) + (isSug ? ' <span style="font-size:9px;opacity:0.85;">Suggested</span>' : '') + '</button>';
     }).join('');
-    const icon = tnTile(can.name, can.primaryCategory, can.imageUrl, 34, rec.photoPath);
+    const icon = tnTile(can.name, tnPicKind(can), can.imageUrl, 34, rec.photoPath);
     return '<div class="triage-row" style="display:flex;gap:10px;padding:10px 12px;border-top:1px solid var(--line);align-items:flex-start;">'
       + icon
       + '<div style="flex:1;min-width:0;">'
@@ -7551,7 +7683,7 @@ function recCardHtml(rec, clickable, opts) {
     + (rec.sourceLabel ? '<span style="font-size:9.5px;background:var(--violet-soft);color:var(--violet);padding:2px 8px;border-radius:9px;font-weight:700;" dir="auto">' + esc(rec.sourceLabel) + '</span>' : '')
     + (opts && opts.semantic ? '<span class="sem-tag">matched by meaning</span>' : '');
   return '<div class="rec-card tn-rec" ' + action + '>'
-    + tnTile(can.name, can.primaryCategory, can.imageUrl, 46, rec.photoPath)
+    + tnTile(can.name, tnPicKind(can), can.imageUrl, 46, rec.photoPath)
     + '<div class="rec-body">'
     + '<div class="rec-name" dir="auto">' + esc(can.name) + '</div>'
     + '<div class="rec-cat" dir="auto">' + (facts ? '<span>' + esc(facts) + '</span>' : '') + from + '</div>'
@@ -7784,7 +7916,7 @@ function mergeLiveData(queryRows, notifRows) {
 async function refreshLive() {
   if (AppState.isDemoMode || !CURRENT_UID || document.hidden) return;
   try {
-    const qs = await sb.from('queries').select('*, query_responses!query_id(*)')
+    const qs = await sb.from('queries').select(querySelect())
       .eq('sent_by', CURRENT_UID).order('sent_at');
     const ns = await sb.from('notifications')
       .select('id,type,title,body,circle_id,actor_name,created_at,response_token,query_id,link_url,handled_at')
@@ -7802,6 +7934,9 @@ const RESPONSE_TOKEN_TTL_MS = 72 * 60 * 60 * 1000;
 function inboxItems() {
   const items = [];
   (AppState._notifications || []).forEach(function(n) {
+    // "dan test2 answered with 7 recommendations" is the same event as the
+    // answers' own card below (v0.107.0): shown, it said it twice.
+    if (n.type === 'query_response') return;
     const ts = new Date(n.created_at).getTime() || 0;
     items.push({ kind: 'notif', type: n.type || 'note', title: n.title || '', body: n.body || '', linkUrl: n.link_url || '',
       circleId: n.circle_id || null, token: n.response_token || null,
@@ -7817,19 +7952,39 @@ function inboxItems() {
       lapsed: ts > 0 && (Date.now() - ts) > RESPONSE_TOKEN_TTL_MS,
       ts: ts });
   });
+  // ONE CARD PER PERSON PER QUESTION (v0.107.0). dan, 5 Dec: "why the repeat of
+  // dan test2 with the question each time we need it once at the top of the
+  // list". An answer naming seven things is seven rows (respond r2.11), and each
+  // drew a card of its own - who, the question, one thing - seven times. Now the
+  // person and the question once, and the things inside, each its own Save.
+  // Anonymous answers are never grouped: nothing says two came from one person.
   (AppState.userQueries || []).forEach(function(q) {
+    const byWho = {};
     (q.responses || []).forEach(function(r) {
       if (!r.respondedAt && r.status !== 'responded') return;
-      const m = r.isAnonymous ? null : AppState.memberById(r.contactId);
-      items.push({ kind: 'response', queryId: q.id, queryText: q.text || '',
-        who: r.isAnonymous ? 'Someone (anonymous)' : (m ? m.name : 'Someone'),
-        recName: r.recName || '',
-        // The card said nothing about whether this answer was already in the
-        // library, so it offered the same decision for ever.
-        saved: !!r.savedToLibrary,
-        respId: r.id,
-        ts: new Date(r.respondedAt || 0).getTime() || 0 });
+      const key = r.isAnonymous ? 'anon:' + r.id : 'member:' + (r.contactId || r.id);
+      const ts = new Date(r.respondedAt || 0).getTime() || 0;
+      let card = byWho[key];
+      if (!card) {
+        const m = r.isAnonymous ? null : AppState.memberById(r.contactId);
+        card = byWho[key] = { kind: 'response', queryId: q.id, queryText: q.text || '',
+          who: r.isAnonymous ? 'Someone (anonymous)' : (m ? m.name : 'Someone'),
+          things: [], ts: 0 };
+        items.push(card);
+      }
+      // The card said nothing about whether this answer was already in the
+      // library, so it offered the same decision for ever.
+      card.things.push({ respId: r.id, recName: r.recName || '', recLoc: r.recLoc || '',
+        saved: !!r.savedToLibrary, resp: r, ts: ts });
+      if (ts > card.ts) card.ts = ts;
     });
+  });
+  // In the order they were given.
+  // A card is dealt with once everything in it is saved (the badge reads it.saved).
+  items.forEach(function(it) {
+    if (!it.things) return;
+    it.things.sort(function(a, b) { return a.ts - b.ts; });
+    it.saved = it.things.every(function(t) { return t.saved; });
   });
   items.sort(function(a, b) { return b.ts - a.ts; });
   return items.slice(0, 40);
@@ -8148,7 +8303,7 @@ function renderRecDetail() {
     + '<div class="card tn-item-card" style="margin-bottom:20px;">'
     + '<div class="card-body">'
     + '<div class="tn-item-head">'
-    + (hasImg ? '' : tnTile(can.name, can.primaryCategory, '', 64))
+    + (hasImg ? '' : tnTile(can.name, tnPicKind(can), '', 64))
     + '<div class="tn-row-b">'
     + '<div class="tn-item-name" dir="auto">' + esc(can.name) + '</div>'
     + '<div class="tn-t2" style="white-space:normal;">' + esc(can.category || '') + (can.location ? ' · ' + esc(can.location) : '') + '</div>'
@@ -11430,7 +11585,7 @@ async function handleConfirmSaveToLibrary(respId) {
         + '</div>'
         + '<div style="font-size:12px;color:var(--ink-2);line-height:1.6;margin-bottom:10px;">' + esc(r.recNote) + '</div>'
         + (r.recTags && r.recTags.length ? '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px;">' + r.recTags.slice(0,3).map(function(t){return'<span style="font-size:10px;padding:2px 8px;border-radius:10px;background:var(--accent-soft);color:var(--muted);">#'+esc(t)+'</span>';}).join('') + '</div>' : '')
-        + respFindLinks(r.recName, r.recLoc, query.circleId)
+        + answerLinksHtml(r)
         + '<div class="response-actions" style="display:flex;gap:8px;flex-wrap:wrap;">'
         + (saved ? '<span style="font-size:12px;color:var(--accent-fg);font-weight:600;">✓ Saved</span>' : '<button class="btn btn-primary btn-sm" data-action="save-to-library" data-resp-id="' + esc(r.id) + '">+ Save</button>')
         + (!r.isAnonymous && mem ? '<button class="btn btn-secondary btn-sm" data-action="open-reply" data-resp-id="' + esc(r.id) + '" data-member-name="' + esc(mem.name) + '">Reply</button>' : '')
