@@ -166,9 +166,15 @@ const recvResp    = fs.readFileSync('/home/claude/fx-out/supabase/functions/rece
 ck('the answer dialog HAS the opt-out toggle', /id="rec-share"/.test(respondHtml));
 ck('...checked by DEFAULT (sharing is automatic; the toggle turns it off)',
    /id="rec-share" checked/.test(respondHtml));
-ck('...and explains what unticking does', /keep it just for them/i.test(respondHtml));
-ck('the answer page SENDS the value', /shared_to_network: \$\("rec-share"\)/.test(respondJs));
-ck('receive-response PERSISTS it', /shared_to_network: body\.shared_to_network !== false/.test(recvResp));
+// 5 Dec 2026: these three read the code as it is now. "the answer page SENDS
+// the value" read the TEST COPY of the page until 8 Nov and passed, while the
+// real page had never sent it; pointed at the real page it failed, and this
+// sim exits 0 with failures, so nobody saw. The proof is answer-share-sim,
+// which presses the box in Chrome and puts what the page sent through the
+// real server; these are only the structure.
+ck('...and explains what unticking does', /Untick to send it to/.test(respondHtml));
+ck('the answer page SENDS the value', /const shareBox = \$\("rec-share"\);\s*payload\.shared_to_network = shareBox \? shareBox\.checked : true;/.test(respondJs));
+ck('receive-response PERSISTS it', /shared_to_network: typeof items\[i\]\.shared_to_network === "boolean"\s*\? items\[i\]\.shared_to_network\s*: body\.shared_to_network !== false/.test(recvResp));
 ck('...defaulting TRUE when absent (older clients keep working)',
    /!== false/.test(recvResp));
 

@@ -702,6 +702,26 @@ Added 5 Dec:
   sabotages, each caught - **the first only after the sim counted EVERY answer
   row**: without the "must be in what was typed" rule an invented name came
   out as an EMPTY extra answer, which a filter on truthy names hid
+- `answer-share-sim.js` — "Untick to send it to them only" keeps an answer to
+  the asker (respond r2.12 + v0.106.3 + receive-response; dan: "go"). Since
+  v0.52.0 (10 Aug) the answer page's box was never sent: **THE LINE WAS
+  WRITTEN INTO THE TEST COPY OF THE PAGE** (`respond_script.js`), never into
+  `web/respond.html`, and the server takes a missing value as shared - so all
+  79 live answers (read 5 Dec) were stored shared, and the suggestion sweep,
+  the one reader of `query_responses.shared_to_network`, could offer any of
+  them to people in the asker's circles. The app's Answer from Saved sent
+  nothing either. Now the page sends the box (one choice for every name), the
+  app sends each saved item's own setting, and the server takes an item's own
+  setting, then the answer's, then shared for an older page. Runs the REAL
+  receive-response in a vm, the REAL respond.html in Chrome at 390px (the box
+  pressed, then the request the page REALLY SENT put through the real server),
+  and the REAL app signed in (Answer from Saved, one shared thing and one
+  private). Baselines `respond.pre-r2.12.html` + `fn-pre-share/` +
+  `pre-v0.106.3/`; control fails 11 of 26 (the 15 it passes are
+  preconditions and what must not change); four sabotages, each counted once,
+  each caught. `suggestions-sim`'s check "the answer page SENDS the value"
+  had read the copy and passed; pointed at the real page on 8 Nov it failed
+  unseen (item 16)
 
 Added 6 Oct:
 
@@ -1033,8 +1053,12 @@ server path after 0060.
    passed, 1 failed", exit 0. Its failing check wants `handleSaveRec` to call
    `requestClassify` directly; since v0.99.14 it goes through
    `saveRecommendation`, which does - the check is stale, the product is not.
-   Before quoting a count, grep each sim's output for "failed" as well as
-   reading its exit code.
+   **`suggestions-sim.js` does the same, and once hid a real fault** (found 5
+   Dec): its "the answer page SENDS the value" was red from 8 Nov while the
+   answer page's sharing box really did nothing (see `answer-share-sim`).
+   That check and two beside it now read today's code; 10 stale checks
+   remain, and it still exits 0. Before quoting a count, grep each sim's
+   output for "failed" as well as reading its exit code.
 
 ---
 

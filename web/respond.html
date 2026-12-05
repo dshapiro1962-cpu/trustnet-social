@@ -363,7 +363,7 @@ button { color: inherit; }
       </span>
     </label>
     <button id="submit-btn">Send recommendation</button>
-    <div style="font-size:9px;color:var(--muted);text-align:center;margin-top:10px;">r2.11</div>
+    <div style="font-size:9px;color:var(--muted);text-align:center;margin-top:10px;">r2.12</div>
   </div>
 
   <!-- Rich thank-you + conversion -->
@@ -410,7 +410,7 @@ window.TRUSTNET_CONFIG = {
 const CFG = window.TRUSTNET_CONFIG || {};
 const SUPABASE_FUNCTIONS_URL = CFG.FUNCTIONS_URL || window.TRUSTNET_FUNCTIONS_URL || "https://YOUR_PROJECT.supabase.co/functions/v1";
 const APP_URL = CFG.APP_URL || "https://trustnetsocial.com";
-const RESPOND_VERSION = "r2.11";
+const RESPOND_VERSION = "r2.12";
 const LIB_DEBUG = new URLSearchParams(location.search).get("debug") === "1";
 function dbg(line) {
   if (!LIB_DEBUG) return;
@@ -748,6 +748,13 @@ $("submit-btn").addEventListener("click", async () => {
   const payload = asItems
     ? { token, items: names.map((n) => ({ rec_name: n, rec_location: loc, rec_note: note })) }
     : { token, rec_name: recName, rec_location: loc, rec_note: note };
+  // THE SHARING BOX (r2.12, 5 Dec 2026). "Untick to send it to them only" came
+  // in with v0.52.0 and its value was never sent: the line was written into
+  // the test copy of this page, not into this page, so every answer was stored
+  // as shared and the suggestion sweep could offer it to people in the asker's
+  // circles. One choice for every name sent; ticked, the default, is shared.
+  const shareBox = $("rec-share");
+  payload.shared_to_network = shareBox ? shareBox.checked : true;
   $("submit-btn").disabled = true;
   $("submit-btn").textContent = "Sending…";
   try {

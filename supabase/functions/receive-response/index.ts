@@ -10,6 +10,9 @@ interface Item {
   rec_name: string;
   rec_note?: string;
   rec_location?: string;
+  // The app's answer from Saved sends each saved item's own setting (5 Dec
+  // 2026); the answer page sends one choice for the whole answer, below.
+  shared_to_network?: boolean;
 }
 
 interface Body {
@@ -127,9 +130,15 @@ Deno.serve(async (req) => {
       responded_at: new Date().toISOString(),
       token_used: true,
       send_status: "responded",
-      // The opt-OUT from the answer dialog. Default TRUE: sharing is automatic
-      // and the toggle turns it off, matching the save card's promise.
-      shared_to_network: body.shared_to_network !== false,
+      // WHO ELSE MAY SEE IT. Only the asker reads an answer; this flag is read
+      // by the suggestion sweep alone, to offer the thing to people in the
+      // asker's circles. An item's own setting wins (the app's answer from
+      // Saved), then the answer page's one box, and with neither - an older
+      // page - it is shared, the default since v0.52.0. Until 5 Dec 2026 neither
+      // door sent anything, so every answer was stored as shared.
+      shared_to_network: typeof items[i].shared_to_network === "boolean"
+        ? items[i].shared_to_network
+        : body.shared_to_network !== false,
     };
 
     if (i === 0) {

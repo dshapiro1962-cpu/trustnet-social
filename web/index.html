@@ -3085,7 +3085,7 @@ const NAME_PROMPT_FROM = Date.parse('2026-09-09T16:55:00Z');
 // The Trustnet business number, in one place: the invite join and the
 // sign-in both open WhatsApp with it.
 const TN_WA_NUMBER = '972587786049';
-const APP_VERSION = 'v0.106.2 · live';
+const APP_VERSION = 'v0.106.3 · live';
 (function(){ var e = document.getElementById('app-version-footer'); if (e) e.textContent = APP_VERSION; })();
 // The strip is the version marker now. Static "BETA" cannot break; the version
 // is driven by the constant so a bump can never silently stop showing.
@@ -5277,7 +5277,11 @@ async function handleAnswerFromLibrary(btn) {
   btn.disabled = true;
   btn.textContent = 'Sending\u2026';
   const items = picked.map(function(x) {
-    return { rec_name: x.can.name, rec_note: x.rec.note || '', rec_location: x.can.location || '' };
+    // Each thing goes with its own Saved setting (v0.106.3): one you keep to
+    // yourself in Saved is not offered to the asker's circles because you sent
+    // it as an answer. Until then nothing was sent, and every answer was shared.
+    return { rec_name: x.can.name, rec_note: x.rec.note || '', rec_location: x.can.location || '',
+      shared_to_network: x.rec.sharedToNetwork !== false };
   });
   let r;
   try { r = await fnPost('receive-response', { token: btn.dataset.token, items: items }); }
