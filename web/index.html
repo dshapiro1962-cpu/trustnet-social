@@ -2540,11 +2540,12 @@ async function loadUserData() {
     // by definition something you do NOT have yet. The card did
     // `canonicalById(...)` and returned '' when it found nothing, so a correct
     // row rendered as an empty string. Silently, again.
-    const sg = await sb.from('suggestions')
-      .select('id, canonical_id, from_person_id, from_user_id, from_name, via, source_note, query_text, matched_circles, matched_interest, status, canonicals(' + CANONICAL_FIELDS + ')')
-      .eq('status', 'pending').order('created_at', { ascending: false });
+    // The same fetch the minute's refresh and the Inbox's refresh make
+    // (v0.107.1). A failed first load leaves the list unseeded, so the next
+    // refresh fills it silently rather than announcing everything as new.
+    const sg = await fetchSuggestions();
     if (sg.error) console.error('suggestions load failed:', sg.error);
-    AppState.suggestions = sg.data || [];
+    else mergeSuggestions(sg.data || []);
     AppState.circleInterests = ci.data || [];
   } catch (e) { AppState.circleInterests = []; console.error('circle_interests load failed:', e); }
 
@@ -3112,7 +3113,7 @@ const NAME_PROMPT_FROM = Date.parse('2026-09-09T16:55:00Z');
 // The Trustnet business number, in one place: the invite join and the
 // sign-in both open WhatsApp with it.
 const TN_WA_NUMBER = '972587786049';
-const APP_VERSION = 'v0.107.0 · live';
+const APP_VERSION = 'v0.107.1 · live';
 (function(){ var e = document.getElementById('app-version-footer'); if (e) e.textContent = APP_VERSION; })();
 // The strip is the version marker now. Static "BETA" cannot break; the version
 // is driven by the constant so a bump can never silently stop showing.
@@ -7923,6 +7924,66 @@ async function refreshLive() {
       .eq('user_id', CURRENT_UID).order('created_at', { ascending: false }).limit(40);
     mergeLiveData(qs.data || null, ns.data || null);
   } catch (e) { /* next beat */ }
+  await refreshSuggestions();
+}
+
+// ═══ SUGGESTIONS WHILE THE APP IS OPEN (v0.107.1) ═══════════════════════════
+// dan, 6 Dec: he sent Jardin du Luxembourg to dan test2, and dan test2 "doesnt
+// see it". The send had worked - a pending suggestion at 11:14:36 - but dan
+// test2's page had been open since 11:12, and suggestions were fetched only
+// when the app opened: not by the minute's refresh, not by the Inbox's refresh,
+// and not counted on the badge, and a send makes no notification. An open app
+// showed nothing until it was reloaded, and nothing said to reload.
+// ONE FETCH, used by loadUserData, refreshLive and the Inbox's refresh.
+function fetchSuggestions() {
+  return sb.from('suggestions')
+    .select('id, canonical_id, from_person_id, from_user_id, from_name, via, source_note, query_text, matched_circles, matched_interest, status, created_at, canonicals(' + CANONICAL_FIELDS + ')')
+    .eq('status', 'pending').order('created_at', { ascending: false });
+}
+
+async function refreshSuggestions() {
+  if (AppState.isDemoMode || !CURRENT_UID) return;
+  try {
+    const sg = await fetchSuggestions();
+    if (!sg.error) mergeSuggestions(sg.data || []);
+  } catch (e) { /* next beat */ }
+}
+
+// What the server calls pending, less anything decided ON THIS DEVICE: a fetch
+// begun just before a Save or a Not for me can still call it pending, and must
+// not bring the card back. The first fetch is silent; a later one names what
+// is new, and the Inbox is redrawn whenever the list changed.
+function mergeSuggestions(rows) {
+  const done = AppState._sgDone || {};
+  const prev = {};
+  (AppState.suggestions || []).forEach(function(s) { prev[s.id] = true; });
+  const next = rows.filter(function(s) { return !done[s.id]; });
+  const fresh = next.filter(function(s) { return !prev[s.id]; });
+  const gone = Object.keys(prev).length - (next.length - fresh.length);
+  const seeded = AppState._sgSeeded;
+  AppState.suggestions = next;
+  AppState._sgSeeded = true;
+  if (seeded && fresh.length) {
+    toast(suggestionToastText(fresh[0])
+      + (fresh.length > 1 ? ' (+' + (fresh.length - 1) + ' more)' : '') + ' — it’s in your Inbox');
+  }
+  if (seeded && (fresh.length || gone) && AppState.currentView === 'inbox') renderApp();
+  updateInboxBadge();
+}
+
+// The sender's name as the card gives it: your own record of them if you have
+// one, else the name their profile sent with it.
+function suggestionToastText(sg) {
+  const person = (AppState.people || []).find(function(p) { return p.id === sg.from_person_id; });
+  const who = person ? person.name : (sg.from_name || '');
+  const what = (sg.canonicals && sg.canonicals.name) || 'something';
+  if (sg.via === 'direct') return (who || 'Someone') + ' sent you ' + what;
+  return 'Suggested for you: ' + what + (who ? ', from ' + who : '');
+}
+
+function markSuggestionDone(id, on) {
+  AppState._sgDone = AppState._sgDone || {};
+  if (on) AppState._sgDone[id] = true; else delete AppState._sgDone[id];
 }
 
 // The response token lives 72 hours: `token_expires_at timestamptz not null
@@ -7997,7 +8058,12 @@ function updateInboxBadge() {
   const unread = inboxItems().filter(function(it) {
     if (it.handled || it.lapsed || it.saved) return false;
     return it.ts > seen;
-  }).length;
+  }).length
+    // A suggestion waits for a decision too, and arrives with no notification
+    // of its own (0031): counted here, or nothing points to it (v0.107.1).
+    + (AppState.suggestions || []).filter(function(s) {
+      return s.status === 'pending' && (new Date(s.created_at).getTime() || 0) > seen;
+    }).length;
   const el = document.getElementById('sb-inbox-count');
   if (el) { el.textContent = String(unread); el.style.display = unread ? '' : 'none'; }
   const mb = document.getElementById('mb-inbox-count');
@@ -10584,6 +10650,8 @@ async function handleAcceptSuggestion(btn) {
 async function handleFileSuggestion(id, circleId) {
   const sg = (AppState.suggestions || []).find(function(s) { return s.id === id; });
   if (!sg) return;
+  // Decided here: a refresh already on its way must not bring the card back.
+  markSuggestionDone(id, true);
   try {
     const sgSender = (AppState.people || []).find(function(p) { return p.id === sg.from_person_id; });
     const ins = await sb.from('recommendations').insert({
@@ -10618,6 +10686,7 @@ async function handleFileSuggestion(id, circleId) {
     toast(filed ? ('Added to your ' + filed.name + ' circle.')
                 : 'Saved \u2014 it is in Needs filing.');
   } catch (e) {
+    markSuggestionDone(id, false);
     console.error('handleFileSuggestion failed:', e);
     toast('Could not add that: ' + (e.message || 'unknown error'), 'warn');
   }
@@ -10628,6 +10697,7 @@ async function handleFileSuggestion(id, circleId) {
 async function handleDismissSuggestion(btn) {
   const id = btn.dataset.sgId;
   btn.disabled = true;
+  markSuggestionDone(id, true);
   try {
     const up = await sb.from('suggestions')
       .update({ status: 'dismissed', decided_at: new Date().toISOString() }).eq('id', id);
@@ -10635,6 +10705,7 @@ async function handleDismissSuggestion(btn) {
     AppState.suggestions = (AppState.suggestions || []).filter(function(s) { return s.id !== id; });
     renderApp();
   } catch (e) {
+    markSuggestionDone(id, false);
     btn.disabled = false;
     console.error('handleDismissSuggestion failed:', e);
     toast('Could not dismiss that: ' + (e.message || 'unknown error'), 'warn');
@@ -11874,6 +11945,7 @@ document.addEventListener('click', function(e) {
     AppState._notifFetched = false;
     AppState._notifications = [];
     renderApp();
+    refreshSuggestions();
   }
   else if (action === 'open-sheet') {
     AppState._sheet = null;

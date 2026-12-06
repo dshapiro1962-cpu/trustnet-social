@@ -748,6 +748,30 @@ Added 5 Dec:
   with a bed and Booking); eight sabotages, each counted once, each caught.
   `--shot=FILE` saves a picture of the card
 
+Added 6 Dec:
+
+- `sent-arrives-sim.js` — a recommendation sent to you reaches an app that is
+  ALREADY OPEN (v0.107.1; dan: "he doesnt see it"). dan sent Jardin du
+  Luxembourg to dan test2: the send worked (a pending suggestion, readable by
+  dan test2's account), but his page had been open since before it, and
+  suggestions were fetched ONLY when the app opened - not by the minute's
+  `refreshLive`, not by the Inbox's ↻, not on coming back to the app, never
+  counted on the badge - and a send makes no notification (0031). Now one
+  fetch (`fetchSuggestions`) and one merge (`mergeSuggestions`) serve all
+  four; a new one toasts who sent what ("dan sent you …") and counts on the
+  badge; the first load stays silent; anything decided on this device
+  (`markSuggestionDone`) stays out even if a fetch begun before Save or Not
+  for me lands after it. Runs the REAL app signed in as dan test2; the server
+  adds suggestions WHILE IT IS OPEN; the minute's refresh is the real timer,
+  waited for (about a minute); the race is made certain by HOLDING a fetch
+  that still lists the card. Baseline `pre-v0.107.1/`; control fails 7 of 14
+  (the 7 it passes are preconditions and what must not change); nine
+  sabotages, each counted once, each caught. **ITS RACE CHECK FIRST FAILED
+  UNDER LOAD FOR THE WRONG REASON**: it grabbed the button before ↻ redrew
+  the Inbox, so the press went to a button no longer on screen. It now presses
+  by selector after the redraw and requires the server to have been told
+  before it judges the card
+
 Added 6 Oct:
 
 - `version-check-sim.js` — the app notices when it is out of date and replaces
