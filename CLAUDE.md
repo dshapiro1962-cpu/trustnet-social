@@ -771,6 +771,35 @@ Added 6 Dec:
   the Inbox, so the press went to a button no longer on screen. It now presses
   by selector after the redraw and requires the server to have been told
   before it judges the card
+- `rec-delivery-sim.js` — a recommendation to a friend NOT on Trustnet is
+  delivered BY TRUSTNET (v0.107.2 + new function `send-rec`; dan: "he should
+  get it whether by mail or WhatsApp depending how i registerd him in the
+  circle and of course he should get an invite"). dan pressed Send four times
+  for Test3 (added by email): four invitations were made and nothing went -
+  the app could only draw a button opening the SENDER's own mail app, and on
+  Recommend it was drawn under the Send button held at the foot of an iPhone
+  screen. Now `sendRecToMany` hands every friend not on Trustnet to
+  `send-rec`, which emails them through Resend (the path questions use) with
+  their own invitation (0059, made as the caller), or sends a WhatsApp by
+  the template `WA_REC_TEMPLATE` names - **unset until Meta approves one**,
+  and until then the friend comes back `whatsapp_template_pending` with the
+  invitation made, and the app shows its tap-to-send button carrying it. The
+  result line sits above Send and is scrolled into view. RUNS THE REAL
+  `send-rec` with the REAL senders of `_shared/channels.ts` in a vm (Resend and
+  Meta recorded; the database answering with RLS and 0059's rules), and the
+  REAL app at 390 x 664 on Recommend and Send from Saved. Baseline
+  `pre-v0.107.2/` and no function; control fails 13 of 17 (and shows the old
+  Email button off the screen); seven sabotages, each counted once, each
+  caught - **the seventh only after a check was added**: putting the result
+  back under Send broke nothing, because the scroll into view also brought
+  it on screen, so the sim now also requires it ABOVE Send. The scroll on
+  Send from Saved has no sabotage, and the sim says why: that sheet grows
+  upward and keeps its foot on screen by itself (measured). **FOUR CHROMES AT
+  ONCE TOOK THE WHOLE SESSION DOWN TWICE** and failed the first scenario of
+  each for the wrong reason (a 30-second run took 26 minutes); `THROTTLE=6`
+  slows one browser's CPU instead - a slow phone without a swamped machine -
+  and passes. `rec-invite-sim` now guards the fallback: its stub does not
+  answer `send-rec`, so it exercises the tap-to-send path, unchanged
 
 Added 6 Oct:
 
@@ -1136,3 +1165,11 @@ Decided or found, not built yet:
 2. **"Share everything I've saved"**: one tap on Saved that makes a real list
    (a collection) on the same page. Decided 15 Oct; the fake Share-list sheet
    it replaces is already gone (v0.99.13).
+3. **A WhatsApp template for recommendations** (6 Dec, v0.107.2). `send-rec`
+   emails a friend not on Trustnet today; for one added by WhatsApp it needs a
+   Meta-approved template, created by dan in WhatsApp Manager: name
+   `trustnet_rec_v1`, language **English (`en`, not en_US - the sender asks
+   for `en`)**, three body parameters in this order: who, what · where, the
+   invitation link. When Meta approves it, set the Supabase secret
+   `WA_REC_TEMPLATE=trustnet_rec_v1`; nothing else changes. Until then those
+   friends get the app's tap-to-send button.

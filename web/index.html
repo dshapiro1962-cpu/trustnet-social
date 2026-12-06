@@ -3113,7 +3113,7 @@ const NAME_PROMPT_FROM = Date.parse('2026-09-09T16:55:00Z');
 // The Trustnet business number, in one place: the invite join and the
 // sign-in both open WhatsApp with it.
 const TN_WA_NUMBER = '972587786049';
-const APP_VERSION = 'v0.107.1 · live';
+const APP_VERSION = 'v0.107.2 · live';
 (function(){ var e = document.getElementById('app-version-footer'); if (e) e.textContent = APP_VERSION; })();
 // The strip is the version marker now. Static "BETA" cannot break; the version
 // is driven by the constant so a bump can never silently stop showing.
@@ -4339,8 +4339,10 @@ function renderQuery() {
     + '<div style="font-size:12px;color:var(--muted);">Routing preview loading\u2026</div>'
     + '</div>'
 
+    // The result ABOVE the button (v0.107.2): below it, on a phone, it was
+    // under the button held at the foot of the screen - out of sight.
+    + '<div id="q-result" style="font-size:13px;color:var(--muted);line-height:1.6;"></div>'
     + '<button class="btn btn-primary" id="q-send" data-action="q-send">Send</button>'
-    + '<div id="q-result" style="font-size:12px;color:var(--muted);line-height:1.6;"></div>'
 
     + '</div>'
     + '</div>';
@@ -4649,7 +4651,7 @@ async function handleSendRecFromCircle(btn) {
     if (done[b.dataset.memberId]) b.checked = false;
   });
 
-  if (out) out.innerHTML = sendResultHtml(r);
+  if (out) { out.innerHTML = sendResultHtml(r); tnShowResult(out); }
   btn.disabled = false;
   btn.textContent = label;
   qShowPickedItem();
@@ -10479,17 +10481,39 @@ async function sendRecToMany(rec, can, targets) {
     }
   }
 
-  // The ones a browser cannot send for you, as links rather than as a failure.
-  // Each of them is not on Trustnet yet, so each message carries that person's
-  // OWN invitation link (v0.106.2), made here before the button exists. A link
-  // that cannot be made never stops the recommendation: it goes without the
-  // invitation, and the result line names who it went to that way.
+  // FRIENDS NOT ON TRUSTNET: TRUSTNET SENDS IT (v0.107.2). dan: "he should get
+  // it whether by mail or WhatsApp depending how i registerd him in the circle
+  // and of course he should get an invite". send-rec delivers by email, or by
+  // WhatsApp once Meta has approved its template, each with that friend's OWN
+  // invitation. Until v0.107.2 this only drew buttons that opened the SENDER's
+  // mail or WhatsApp - on Recommend, below the screen - and dan's four presses
+  // for Test3 reached nobody.
+  const offApp = targets.filter(function(x) { return x.channel !== 'app'; })
+    .map(function(t) { return memberOf(t.memberId); }).filter(Boolean);
+  const served = {};
+  const byServer = offApp.filter(function(m) { return !m.linkedUserId; });
+  if (byServer.length) {
+    try {
+      const res = await fnPost('send-rec', { rec_id: rec.id, member_ids: byServer.map(function(m) { return m.id; }) });
+      ((res && res.results) || []).forEach(function(x) { if (x && x.member_id) served[x.member_id] = x; });
+    } catch (e) { console.error('send-rec failed:', e); }
+  }
+
+  // What Trustnet could not deliver - WhatsApp before its template is
+  // approved, or the server unreachable - falls back to a button that opens
+  // your own WhatsApp or mail. It carries the invitation the server already
+  // made, if it made one (v0.106.2: a link that cannot be made never stops the
+  // recommendation; the result line names who it went to without one).
   const noInvite = [];
   let manual = '';
-  for (const t of targets.filter(function(x) { return x.channel !== 'app'; })) {
-    const m = memberOf(t.memberId);
-    if (!m) continue;
-    const inviteUrl = m.linkedUserId ? '' : await personalInviteLink(m.id, newInviteToken());
+  for (const m of offApp) {
+    const s = served[m.id];
+    if (s && s.ok) {
+      sent.push({ id: m.id, name: m.name, via: s.channel });
+      if (!s.invite_url) noInvite.push(m.name);
+      continue;
+    }
+    const inviteUrl = m.linkedUserId ? '' : ((s && s.invite_url) || await personalInviteLink(m.id, newInviteToken()));
     if (!m.linkedUserId && !inviteUrl) noInvite.push(m.name);
     const text = recShareText(rec, can, inviteUrl);
     if (m.contactMethod === 'whatsapp') {
@@ -10510,12 +10534,25 @@ async function sendRecToMany(rec, can, targets) {
   return { sent: sent, already: already, failed: failed, manual: manual, noInvite: noInvite };
 }
 
+// What a send did must be on screen when it is done (v0.107.2): dan pressed
+// Send four times for Test3 because the result was drawn out of sight.
+function tnShowResult(el) {
+  try { el.scrollIntoView({ block: 'center' }); } catch (e) { /* older browsers: it is still drawn */ }
+}
+
 // The same outcome, written the same way wherever it is shown.
 function sendResultHtml(r) {
   let html = '';
   if (r.sent.length) {
     html += '<div style="color:var(--accent-deep);font-weight:700;">\u2713 Sent to '
       + r.sent.length + (r.sent.length === 1 ? ' person' : ' people') + '</div>';
+    // Who Trustnet reached outside the app, and how (v0.107.2).
+    const out = r.sent.filter(function(x) { return x.via === 'email' || x.via === 'whatsapp'; });
+    if (out.length) {
+      html += '<div style="color:var(--muted);">' + esc(out.map(function(x) {
+        return x.name + (x.via === 'email' ? ' by email' : ' on WhatsApp'); }).join(', '))
+        + ', with an invitation to join.</div>';
+    }
   }
   if (r.already.length) {
     html += '<div style="color:var(--muted);">' + esc(r.already.join(', ')) + ' already had it.</div>';
@@ -10555,7 +10592,7 @@ async function handleSendRecMulti(btn) {
   r.sent.forEach(function(x) { done[x.id] = true; });
   boxes.forEach(function(b) { if (done[b.dataset.memberId]) b.checked = false; });
 
-  if (out) out.innerHTML = sendResultHtml(r);
+  if (out) { out.innerHTML = sendResultHtml(r); tnShowResult(out); }
   srUpdateSendButton();
   if (r.sent.length) { try { await loadUserData(); } catch (e) { /* view only */ } }
 }
