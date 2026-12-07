@@ -5,8 +5,9 @@
 // Powers web/collection.html — the page a curator's friends receive.
 // ============================================================================
 import { adminClient, json, err, handleOptions } from "../_shared/utils.ts";
+import { itemLinks, ITEM_LINK_FIELDS } from "../_shared/item_links.ts";
 
-const ENGINE = "get-collection-v2";
+const ENGINE = "get-collection-v3";
 
 Deno.serve(async (req: Request) => {
   const pre = handleOptions(req);
@@ -31,7 +32,7 @@ Deno.serve(async (req: Request) => {
 
   const { data: rows, error: iErr } = await admin
     .from("collection_items")
-    .select("position, recommendations(id, note, rating, canonicals(id, name, location, primary_category, image_emoji, image_url, website_url, phone))")
+    .select("position, recommendations(id, note, rating, tags, canonicals(id, " + ITEM_LINK_FIELDS + ", image_emoji, image_url, phone))")
     .eq("collection_id", col.id)
     .order("position", { ascending: true });
   if (iErr) return err("items_load_failed: " + iErr.message, 500);
@@ -55,6 +56,10 @@ Deno.serve(async (req: Request) => {
       // The page carries noindex so the audience stays the people given the
       // link.
       phone: can.phone || null,
+      // EVERY WAY TO REACH IT (v0.107.3): the same links the app shows, from
+      // the same rule (item_links.ts). The page drew a name, a town and a
+      // phone, and never even the website it was sent.
+      links: itemLinks(can, rec.tags || []),
     };
   }).filter(Boolean);
 

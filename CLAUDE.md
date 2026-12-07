@@ -800,6 +800,57 @@ Added 6 Dec:
   slows one browser's CPU instead - a slow phone without a swamped machine -
   and passes. `rec-invite-sim` now guards the fallback: its stub does not
   answer `send-rec`, so it exercises the tap-to-send path, unchanged
+- `item-links-sim.js` — **every thing arrives with every way to reach it,
+  from ONE rule** (v0.107.3 + `_shared/item_links.ts`; dan: "an item with no
+  connectivity is practically worthless", and "before you build do a
+  thorough review"). HaBasta, sent by Test3, reached dan's Inbox with no link:
+  the suggestion card drew the item's website or nothing. The review then
+  found FOUR link rules - `itemFindLinks` (item page, answers), `domFindLinks`
+  (the Library sheet, by the CIRCLE's type), `respFindLinks` (the answer
+  sheet's cards, the same), and the card's website-or-nothing - and screens
+  with none at all: Saved's rows, Home's From your circles, the shared list
+  (it never drew even the website it was sent), the email to a friend (one
+  Maps link), Taste Match. Now `tnItemLinks` is the rule, `itemLinkButtons`
+  adds the phone and WhatsApp, `itemLinksRow` draws it on every card, and
+  `itemLinksText` writes it into a WhatsApp text; the server's copy
+  (`itemLinks`) feeds `get-collection`, `send-rec` and `taste-matches`.
+  Website first; a book Amazon, gear Find to buy, a person LinkedIn; a place -
+  OR SOMETHING NOTHING SAYS IS NOT ONE - Maps (on Google's id when known) and
+  Booking only for somewhere to stay; Google always last. A bare "basta" gets
+  Maps and Google (it got "Find to buy"); ski boots still get no map. Home's
+  feed loads its items from the shared table (`feedLoadItems`) so it knows
+  the kind and the id; a link pressed on a Saved row opens the link, not the
+  item (the click handler lets an `a[href]` inside a row through). Recommend
+  offers Google's places as the Save sheet does, so a new place goes out with
+  Google's id. Runs the client and server rules over the same 22 items in
+  both shapes and requires IDENTICAL links; the REAL app signed in at 390px
+  on eleven screens; the REAL `get-collection`, `send-rec` and
+  `taste-matches` in a vm (the last over a database that returns ONLY THE
+  COLUMNS AN EMBED NAMES - a recorder returning whole rows would pass the old
+  select); `collection.html` drawn in Chrome. Baselines `pre-v0.107.3/` +
+  `fn-pre-item-links/`; control fails 21 of 28 (section 1's ten rule checks
+  cannot run without a rule); thirteen sabotages, each counted once, each
+  caught. `--shot=DIR` (and `SCHEME=dark`) saves Inbox, Home, Saved and Taste
+  Match. Its lifter met two traps: balancing parentheses stopped at a
+  function's parameter list (a function ends only at its closing brace), and
+  an apostrophe in a comment ("Google's") opened a string that never closed -
+  comments are skipped now. Dead code went with it: `suggestionsSectionHtml`
+  and `networkFeedHtml`, neither called. `links-sim`, `field-contract-sim` and
+  `suggestions-sim` were pointed at the one rule; one check in each of the
+  last two is marked RETIRED 6 Dec with the reason (a hotel with no town now
+  gets Maps and Booking, by dan's rule); `contact-sim` and `seam-sim` read
+  `itemLinkButtons` / the card's `itemLinksRow` now. **`ask-recommend-sim` AND
+  `send-to-many-sim` HAD CRASHED SINCE v0.107.2** - their vm stubbed neither
+  `fnPost` nor `tnShowResult` - and nobody saw it, because v0.107.2 ran only
+  its own sims; both run again (38 / 36). The Needs filing tray is the one
+  place a thing is drawn without links, on purpose: its row is a row of
+  circle buttons, and the same thing is in Saved with its links.
+  **Every sim run one at a time on 6 Dec (134): 120 green.** The 14 that print
+  failures print the same against an untouched copy of HEAD - stale checks
+  (item 16 below), and `whatsapp-name-sim`, which still makes the call 0058
+  refuses on purpose. Comparing against HEAD from `git archive`: it writes LF
+  where this checkout has CRLF, and two sims (codeless, schema) count one
+  check differently for that reason alone
 
 Added 6 Oct:
 

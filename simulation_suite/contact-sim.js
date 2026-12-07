@@ -82,12 +82,16 @@ ck('rec detail offers a WhatsApp link for the provider', /wa\.me\/' \+ esc\(e164
 // v0.99.2: "the same rule as everywhere else" became literally true — there is
 // now one normaliser, phoneE164, and the button only appears when the result is
 // a number WhatsApp can actually open.
+// 6 Dec 2026 (v0.107.3): the buttons moved out of renderRecDetail into
+// itemLinkButtons, which every screen showing a thing now uses; these read it.
+const ilb = (() => { const a = web.indexOf('function itemLinkButtons('); if (a < 0) return '';
+  const b = web.indexOf('\nfunction ', a + 10); return web.slice(a, b < 0 ? a + 3000 : b); })();
 ck('the number is normalised with the SAME rule as everywhere else',
-   /phoneE164\(can\.phone\)/.test(web));
+   /const phone = String\(can\.phone[^;]*;[\s\S]{0,200}phoneE164\(phone\)/.test(ilb));
 ck('...and the button is not offered for a number that cannot be dialled',
    /if \(phoneDialable\(e164\)\) \{/.test(web));
 ck('the call button comes before the search links (pressing beats searching)',
-   web.indexOf('href="tel:') < web.indexOf("extLink(can.googleUrl"));
+   ilb.indexOf('href="tel:') > -1 && ilb.indexOf('href="tel:') < ilb.indexOf('tnItemLinks(can, moreTags)'));
 
 // ── normalisation agreement: SQL, edge function and client must concur ──────
 // SQL phone_key() and wa-signin's phoneKey() both take the last 9 digits.

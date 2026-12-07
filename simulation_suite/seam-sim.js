@@ -115,7 +115,11 @@ ck('no dangling "It matches ." when there is no interest',
    /label \? 'It matches ' \+ esc\(label\) \+ '\.' : ''/.test(web));
 ck('the item LINK travels with the suggestion',
    /canonicals\(name, kind, location, image_emoji, primary_category, website_url/.test(web));
-ck('...and is rendered', /can\.website_url \|\| can\.google_url/.test(web));
+// 6 Dec 2026 (v0.107.3): the card drew the website OR NOTHING (HaBasta came with
+// no link); it now draws every way to reach it from the one rule. What the
+// links are is item-links-sim's; here, that the card draws them at all.
+ck('...and is rendered', (() => { const a = web.indexOf('function suggestionCardHtml(');
+  const b = web.indexOf('\nfunction ', a + 10); return a > -1 && /itemLinksRow\(can,/.test(web.slice(a, b)); })());
 
 // ── accepting propagates ────────────────────────────────────────────────────
 ck('accepting applies the user\'s sharing preference', /shared_to_network: shareDefault\(\)/.test(web));

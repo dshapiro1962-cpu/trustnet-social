@@ -75,6 +75,13 @@ const ctx = {
   // which runs the real app; here it stands in, like recShareText above.
   personalInviteLink: async () => 'https://trustnetsocial.com/i/test',
   newInviteToken: () => 'test-token',
+  // Since v0.107.2 friends not on Trustnet go to send-rec first (what it does is
+  // rec-delivery-sim's, which runs the real function). Here the server cannot
+  // be reached - a real path - so every one of them falls back to the
+  // tap-to-send button, which is what this sim reads. It crashed here from
+  // v0.107.2 to 6 Dec: neither this nor tnShowResult was stubbed.
+  fnPost: async () => { throw new Error('send-rec unreachable (send-to-many-sim)'); },
+  tnShowResult: () => {},
   toast: () => {},
   loadUserData: async () => {},
   encodeURIComponent,

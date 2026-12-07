@@ -40,6 +40,8 @@ const files = {
   app: read(OLD ? path.join(__dirname, 'pre-v0.107.2', 'index.html') : path.join(REPO, 'web', 'index.html')),
   fn: OLD ? null : (fs.existsSync(FN) ? read(FN) : null),
   chan: read(path.join(REPO, 'supabase', 'functions', '_shared', 'channels.ts')),
+  links: fs.existsSync(path.join(REPO, 'supabase', 'functions', '_shared', 'item_links.ts')) ? read(path.join(REPO, 'supabase', 'functions', '_shared', 'item_links.ts')) : null,
+  enrich: read(path.join(REPO, 'supabase', 'functions', '_shared', 'enrich_core.ts')),
 };
 // A sabotage whose text is not there exactly once may change nothing and still
 // call itself a sabotage (signout-sim, 7 Nov): counted, not assumed.
@@ -131,7 +133,10 @@ async function runFn(user, body, opts) {
     userClient: (req) => caller(data, req.headers.get('x-test-user'), rec, opts),
     json, err: (m, s) => json({ error: m }, s || 400), handleOptions: () => null };
   const strip = (src) => stripTypeScriptTypes(src.replace(/^import [^\n]*\n/gm, '').replace(/^export /gm, ''));
-  vm.runInNewContext(strip(files.chan) + '\n' + strip(files.fn), ctx, { filename: 'send-rec/index.ts' });
+  // send-rec draws its links with the shared rule since v0.107.3 (item-links-sim),
+  // loaded in a scope of its own so enrich_core's names stay out of send-rec's.
+  const libs = (files.links && !OLD) ? '(function(){' + strip(files.enrich) + '\n' + strip(files.links) + '\nthis.itemLinks = itemLinks; this.ITEM_LINK_FIELDS = ITEM_LINK_FIELDS;}).call(this);\n' : '';
+  vm.runInNewContext(libs + strip(files.chan) + '\n' + strip(files.fn), ctx, { filename: 'send-rec/index.ts' });
   const headers = { 'content-type': 'application/json' };
   if (user) headers['x-test-user'] = user;
   const r = await handler(new Request('https://x/functions/v1/send-rec', { method: 'POST', headers, body: JSON.stringify(body) }));

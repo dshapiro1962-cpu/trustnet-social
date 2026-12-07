@@ -266,6 +266,10 @@ a.logo { color:inherit; text-decoration:none; }
   color:var(--accent-fg); background:var(--accent-soft); border:1px solid var(--line); border-radius:14px;
   padding:3px 11px; text-decoration:none; direction:ltr; }
 .item-note { font-size:13px; color:var(--ink-2); line-height:1.55; margin-top:6px; }
+/* EVERY WAY TO REACH IT (v0.107.3): the links the server made, the app's own. */
+.item-links { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.item-links a { display:inline-block; padding:5px 11px; border-radius:999px; font-size:12.5px; font-weight:600; text-decoration:none;
+  color:var(--ink); background:var(--field); }
 .item-note b { color:var(--muted); font-weight:700; }
 .stars { color:var(--warn); font-size:12px; margin-top:3px; letter-spacing:1px; }
 .chip { display:inline-block; font-size:9.5px; font-weight:700; padding:2px 8px; border-radius:9px; margin-top:7px; }
@@ -377,6 +381,16 @@ function render(data) {
   var cl = document.getElementById('c-count');
   cl.textContent = data.count + (data.count === 1 ? ' RECOMMENDATION' : ' RECOMMENDATIONS');
   cl.style.display = 'block';
+  var linksHtml = function(links) {
+    if (!links || !links.length) return '';
+    var out = '';
+    for (var j = 0; j < links.length; j++) {
+      var l = links[j];
+      if (!l || !/^https?:\/\//i.test(String(l.url || ''))) continue;
+      out += '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label) + '</a>';
+    }
+    return out ? '<div class="item-links">' + out + '</div>' : '';
+  };
   var html = '';
   for (var i = 0; i < data.items.length; i++) {
     var it = data.items[i];
@@ -392,6 +406,9 @@ function render(data) {
       + (it.phone ? '<a class="item-tel" href="tel:' + esc(it.phone) + '">\u260E ' + esc(it.phone) + '</a>' : '')
       + (it.rating ? '<div class="stars">' + '\u2605\u2605\u2605\u2605\u2605'.slice(0, it.rating) + '</div>' : '')
       + (it.note ? '<div class="item-note"><b>' + esc(data.curator) + ':</b> ' + esc(it.note) + '</div>' : '')
+      // Every way to reach it, made by the server from the app's own rule
+      // (_shared/item_links.ts): a list is worth what you can do with it.
+      + linksHtml(it.links)
       + (it.category ? '<span class="chip" style="color:' + h.fg + ';background:' + h.bg + ';">' + esc(catLabel(it.category)) + '</span>' : '')
       + '</div></div>';
   }

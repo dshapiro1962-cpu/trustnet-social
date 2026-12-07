@@ -1484,6 +1484,11 @@ body {
 .tn-ib-thing > .tn-ib-links { grid-column: 2 / 4; display: flex; gap: 6px; flex-wrap: wrap; }
 /* On the card's grey a secondary button is the same grey: give it the page's. */
 .tn-ib-links .btn { padding: 4px 11px; font-size: 12px; background: var(--surface); }
+/* THE WAYS TO REACH A THING (v0.107.3): one row, wherever a thing is shown. */
+.tn-links { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.tn-links.tn-links-b { margin-bottom: 10px; }
+.tn-links .btn { padding: 4px 11px; font-size: 12px; border-radius: 999px; }
+.tn-rec-links { position: relative; }
 
 .tn-menu-prof > svg { width: 18px; height: 18px; color: var(--muted); flex: none; }
 .tn-home { max-width: 720px; }
@@ -3113,7 +3118,7 @@ const NAME_PROMPT_FROM = Date.parse('2026-09-09T16:55:00Z');
 // The Trustnet business number, in one place: the invite join and the
 // sign-in both open WhatsApp with it.
 const TN_WA_NUMBER = '972587786049';
-const APP_VERSION = 'v0.107.2 · live';
+const APP_VERSION = 'v0.107.3 · live';
 (function(){ var e = document.getElementById('app-version-footer'); if (e) e.textContent = APP_VERSION; })();
 // The strip is the version marker now. Static "BETA" cannot break; the version
 // is driven by the constant so a bump can never silently stop showing.
@@ -3667,31 +3672,52 @@ function homeQuestionsHtml() {
     }).join('') + '</div>';
 }
 
+// The things the feed names, as the shared table holds them (readable by
+// anyone signed in), through the one field list, mapped to the one shape.
+function feedLoadItems() {
+  const have = AppState._feedCans || {};
+  const ids = (AppState._feed || []).slice(0, 10).map(function(f) { return f.canonical_id; })
+    .filter(function(id) { return id && !have[id]; });
+  if (!ids.length || AppState.isDemoMode) return;
+  sb.from('canonicals').select(CANONICAL_FIELDS).in('id', ids).then(function(res) {
+    if (res.error) { console.error('feed items', res.error); return; }
+    AppState._feedCans = AppState._feedCans || {};
+    (res.data || []).forEach(function(c) { AppState._feedCans[c.id] = mapCanonical(c); });
+    if (AppState.currentView === 'home') renderApp();
+  });
+}
+
 function homeFeedHtml() {
-  // The same fetch networkFeedHtml made, so the two cannot disagree about it.
   if (!AppState._feedFetched) {
     AppState._feedFetched = true;
     sb.rpc('network_feed').then(function(res) {
       if (res.error) { console.error('feed', res.error); return; }
       AppState._feed = res.data || [];
       if (AppState.currentView === 'home') renderApp();
+      feedLoadItems();
     });
   }
   const items = (AppState._feed || []).slice(0, 10);
   if (!items.length) return '';
   // THE THING FIRST, THEN WHO (v0.101.0): each row leads with a tile that says
   // what kind of thing it is, then its name, then where and who shared it.
+  // AND EVERY WAY TO REACH IT (v0.107.3): the feed names a thing; its kind,
+  // Google's id, website and phone come from the shared table (feedLoadItems).
+  // Until they arrive, the name and town the feed carried.
   return '<div class="tn-sl">From your circles</div><div class="tn-rows tn-feed">'
     + items.map(function(f, i) {
       const inLib = AppState.userRecs.some(function(r) { return r.canonicalId === f.canonical_id; });
-      const facts = [f.can_category || '', f.can_location || ''].filter(Boolean)
+      const can = (AppState._feedCans || {})[f.canonical_id]
+        || { name: f.can_name || '', location: f.can_location || '', category: f.can_category || '' };
+      const facts = [itemFactsText(can)].filter(Boolean)
         .concat(['from ' + String(f.recommender_name || 'someone').split(/\s+/)[0]]).join(' \u00b7 ');
       return '<div class="tn-row tn-fe">'
-        + tnTile(f.can_name, f.can_category || '', '', 46)
+        + tnTile(can.name, tnPicKind(can) || can.category || '', can.imageUrl || '', 46)
         + '<div class="tn-row-b">'
-        + '<p class="tn-t1" dir="auto"><bdi>' + esc(f.can_name || '') + '</bdi></p>'
+        + '<p class="tn-t1" dir="auto"><bdi>' + esc(can.name) + '</bdi></p>'
         + '<p class="tn-t2" dir="auto">' + esc(facts) + '</p>'
         + (f.note ? '<p class="tn-quote" dir="auto">\u201c' + esc(f.note) + '\u201d</p>' : '')
+        + itemLinksRow(can, f.tags || null, '')
         + '</div>'
         + '<div class="tn-fe-a">' + (inLib
             ? '<span class="tn-done">\u2713 Saved</span>'
@@ -4201,6 +4227,74 @@ function qShowNewFields(v) {
   if (msg && !looksLikeLink(v)) msg.style.display = 'none';
 }
 
+// GOOGLE'S PLACES IN RECOMMEND (v0.107.3). HaBasta, typed into Recommend on
+// 6 Dec, was never matched to Google: this box offered only what you had
+// saved, so a new place went without Google's id and Maps could only search
+// for it. The Save sheet's search (place-search, v0.106.0), the Save sheet's
+// look. The pick is kept ON the picked line (data-*), so it goes with the
+// screen and cannot outlive it; typing anything else lets it go.
+let Q_PLACE_Q = '';
+let Q_PLACE_T = null;
+function qPlaceClear(keepPick) {
+  const l = document.getElementById('q-place-list');
+  if (l) l.innerHTML = '';
+  const p = document.getElementById('q-place-picked');
+  if (p && !keepPick) { p.innerHTML = ''; p.removeAttribute('data-name'); p.removeAttribute('data-place-id'); p.removeAttribute('data-types'); }
+}
+function qPlaceTyped(value) {
+  const v = String(value || '').trim();
+  const picked = document.getElementById('q-place-picked');
+  if (picked && picked.getAttribute('data-name') && picked.getAttribute('data-name') !== v) qPlaceClear();
+  clearTimeout(Q_PLACE_T);
+  if (v.length < 3 || looksLikeLink(v) || AppState.queryItemId || (picked && picked.getAttribute('data-name') === v)) {
+    qPlaceClear(true); return;
+  }
+  Q_PLACE_T = setTimeout(function() { qPlaceSearch(v); }, 300);
+}
+async function qPlaceSearch(q) {
+  if (AppState.isDemoMode) return;
+  Q_PLACE_Q = q;
+  let r;
+  try { r = await fnPost('place-search', { q: q, session: AppState._addSession || '' }); }
+  catch (e) { return; }
+  const box = document.getElementById('q-item-search');
+  // A slower answer to an older search must not cover a newer one.
+  if (!box || box.value.trim() !== q || Q_PLACE_Q !== q || AppState.queryItemId) return;
+  const list = document.getElementById('q-place-list');
+  if (!list) return;
+  const places = (r && r.places) || [];
+  list.innerHTML = places.map(function(p) {
+    return '<button type="button" class="tn-place-opt" role="option" data-action="pick-q-place"'
+      + ' data-place-id="' + esc(p.place_id) + '" data-name="' + esc(p.name) + '" data-where="' + esc(p.where || '') + '"'
+      + ' data-types="' + esc((p.types || []).join(' ')) + '">'
+      + '<b dir="auto">' + esc(p.name) + '</b>' + (p.where ? '<small dir="auto">' + esc(p.where) + '</small>' : '') + '</button>';
+  }).join('');
+}
+function qPickPlace(el) {
+  const name = el.getAttribute('data-name') || '';
+  const box = document.getElementById('q-item-search');
+  const loc = document.getElementById('q-new-loc');
+  if (box) box.value = name;
+  if (loc) loc.value = arTownOf(el.getAttribute('data-where'));
+  qPlaceClear(true);
+  const picked = document.getElementById('q-place-picked');
+  if (picked) {
+    picked.setAttribute('data-name', name);
+    picked.setAttribute('data-place-id', el.getAttribute('data-place-id') || '');
+    picked.setAttribute('data-types', el.getAttribute('data-types') || '');
+    picked.innerHTML = tnIcon('check', 2.4) + ' The exact place, from Google';
+  }
+  const res = document.getElementById('q-item-results');
+  if (res) { res.innerHTML = qItemResultsHtml(name); res.style.display = name ? 'block' : 'none'; }
+  qShowNewFields(name);
+}
+// The pick, only while the box still says what was picked.
+function qPickedPlace(typed) {
+  const p = document.getElementById('q-place-picked');
+  if (!p || !p.getAttribute('data-place-id') || p.getAttribute('data-name') !== typed) return { placeId: '', placeTypes: [] };
+  return { placeId: p.getAttribute('data-place-id'), placeTypes: String(p.getAttribute('data-types') || '').split(' ').filter(Boolean) };
+}
+
 // A link pasted into Recommend: read it, and put its name where the link was.
 let Q_LINK_READ = '';
 async function qReadLink() {
@@ -4303,6 +4397,10 @@ function renderQuery() {
     + '<input class="field-input" type="text" id="q-item-search" dir="auto" autocomplete="off" placeholder="Type a name or paste a link" style="width:100%;">'
     + '<div id="q-item-link" style="font-size:12px;margin-top:6px;display:none;"></div>'
     + '<div id="q-item-results" style="max-height:190px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;padding:2px 8px;margin-top:8px;display:none;"></div>'
+    // THE REAL PLACES IT COULD BE (v0.107.3), as the Save sheet offers them:
+    // a pick keeps Google's id, so Maps opens that place and nothing else.
+    + '<div id="q-place-list" class="tn-place-list" role="listbox" aria-label="Places on Google"></div>'
+    + '<div id="q-place-picked" class="tn-place-picked"></div>'
     + '<div id="q-item-picked" style="margin-top:8px;"></div>'
     + '<div id="q-new-more" style="display:none;margin-top:10px;">'
     + '<input class="field-input" id="q-new-loc" dir="auto" autocomplete="off" placeholder="Where? (optional) \u2014 e.g. Lecce" maxlength="80" style="width:100%;margin-bottom:8px;">'
@@ -4625,10 +4723,12 @@ async function handleSendRecFromCircle(btn) {
   if (!rec) {
     btn.textContent = 'Saving\u2026';
     const circleEl = document.getElementById('q-circle');
+    const pick = qPickedPlace(typed);
     const saved = await saveRecommendation({ name: typed,
       loc: ((document.getElementById('q-new-loc') || {}).value || '').trim(),
       note: ((document.getElementById('q-new-note') || {}).value || '').trim(),
-      circleId: circleEl ? circleEl.value : '' });
+      circleId: circleEl ? circleEl.value : '',
+      placeId: pick.placeId, placeTypes: pick.placeTypes });
     if (!saved) { btn.disabled = false; btn.textContent = label; return; }
     rec = saved.rec;
     can = saved.can;
@@ -4639,6 +4739,7 @@ async function handleSendRecFromCircle(btn) {
     const res = document.getElementById('q-item-results');
     if (res) res.style.display = 'none';
     qShowNewFields('');
+    qPlaceClear();
   }
   btn.textContent = 'Sending\u2026';
 
@@ -4895,7 +4996,8 @@ function suggestionCardHtml(sg) {
   // The item comes WITH the suggestion (embedded join). Falling back to the
   // library lookup only helps when you happen to own it already, which is
   // exactly when there would be no suggestion.
-  const can = sg.canonicals || AppState.canonicalById(sg.canonical_id);
+  // Mapped, so every helper reads one shape (the embed arrives snake_case).
+  const can = sg.canonicals ? mapCanonical(sg.canonicals) : AppState.canonicalById(sg.canonical_id);
   if (!can) {
     // NEVER render nothing. A card that cannot describe its item should say so,
     // not vanish — a silent empty string is how this bug hid.
@@ -4924,9 +5026,11 @@ function suggestionCardHtml(sg) {
   // same sentence.
   const verb = sg.via === 'answer' ? 'answered a question with this'
              : (sg.via === 'direct' ? 'sent you this' : 'saved this');
+  // WHAT IT IS AT A GLANCE (v0.107.3): its picture, as in Saved and the Inbox.
   return '<div class="tn-sgc">'
-    + '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;">'
-    + '<span style="font-weight:700;font-size:16px;color:var(--ink);" dir="auto">' + esc(can.name) + '</span>'
+    + '<div style="display:flex;gap:10px;align-items:center;">'
+    + tnTile(can.name, tnPicKind(can), can.imageUrl, 40)
+    + '<span style="flex:1 1 auto;min-width:0;font-weight:700;font-size:16px;color:var(--ink);" dir="auto">' + esc(can.name) + '</span>'
     + '<span style="font-size:9px;font-weight:700;color:var(--accent-fg);letter-spacing:.08em;">SUGGESTED</span>'
     + '</div>'
     + (itemFactsText(can) ? '<div style="font-size:11.5px;color:var(--muted);margin-top:2px;" dir="auto">'
@@ -4941,14 +5045,12 @@ function suggestionCardHtml(sg) {
         + esc(sg.query_text) + '\u201d</div>' : '')
     + (sg.source_note ? '<div style="font-size:12px;color:var(--accent-deep);margin-top:6px;line-height:1.45;" dir="auto">'
         + esc(sg.source_note) + '</div>' : '')
-    // THE LINK MUST TRAVEL. dan sent an item saved via the fetch feature — it
-    // had a URL, a description and an image — and the card showed only a name,
-    // so the recipient could not reach the thing being recommended.
-    + ((can.website_url || can.google_url)
-        ? '<div style="margin-top:8px;"><a href="' + esc(can.website_url || can.google_url) + '"'
-          + ' target="tn_ext" rel="noopener" style="font-size:11.5px;color:var(--accent-fg);word-break:break-all;">'
-          + esc(String(can.website_url || can.google_url).replace(/^https?:\/\//, '').slice(0, 48)) + '</a></div>'
-        : '')
+    // THE LINK MUST TRAVEL. dan sent an item saved via the fetch feature - it
+    // had a URL, a description and an image - and the card showed only a name.
+    // Then it showed the website OR NOTHING: HaBasta, sent by Test3 on 6 Dec,
+    // had no website and arrived with no way to reach it. Every way there is
+    // now (v0.107.3), from the one rule every screen uses.
+    + itemLinksRow(can, null, '')
     // WHAT THIS IS, AND WHY IT REACHED YOU, ARE DIFFERENT CLAIMS.
     //
     // The facts line above says what the thing is and where. This line says who
@@ -4988,15 +5090,6 @@ function suggestionCardHtml(sg) {
     + '</div></div>';
 }
 
-function suggestionsSectionHtml() {
-  const list = (AppState.suggestions || []).filter(function(s) { return s.status === 'pending'; });
-  if (!list.length) return '';
-  return '<div style="margin-bottom:20px;">'
-    + '<div style="font-size:11px;font-weight:700;color:var(--violet);letter-spacing:.04em;margin-bottom:8px;">'
-    + 'FROM YOUR CIRCLES (' + list.length + ')</div>'
-    + list.map(suggestionCardHtml).join('')
-    + '</div>';
-}
 
 function renderInbox() {
   if (AppState.isDemoMode) {
@@ -5058,14 +5151,13 @@ function renderInbox() {
         // itself, as in Saved), and its own Save.
         + it.things.map(function(t) {
             const can = respCan(t.resp);
-            const links = answerFindLinks(t.resp);
             return '<div class="tn-ib-inset tn-ib-thing">'
               + tnTile(t.recName, can ? tnPicKind(can) : '', '', 38)
               + '<span class="tn-t1" style="font-size:15px;white-space:normal;" dir="auto">' + esc(t.recName) + '</span>'
               + (t.saved
                   ? '<span class="tn-done">\u2713 Saved</span>'
                   : '<button class="btn btn-primary btn-sm" data-action="save-to-library" data-resp-id="' + esc(t.respId) + '">Save</button>')
-              + (links ? '<div class="tn-ib-links">' + links + '</div>' : '')
+              + itemLinksRow(respItem(t.resp), null, 'tn-ib-links')
               + '</div>';
           }).join('')
         + '<div class="tn-ib-a">'
@@ -5198,7 +5290,7 @@ function sheetLibRow(p, tick) {
         + (who ? esc(String(who.name || '').split(/\s+/)[0]) + ': ' : '')
         + '\u201c' + esc(rec.note) + '\u201d</span>' : '')
     + (tick ? '' : '<span class="tn-sheet-links">'
-        + domFindLinks(can.name || '', can.location || '', '', can.primaryCategory || '', can.aiTags || [])
+        + itemLinkButtons(can, rec.tags, true)
         + '</span>')
     + '</span>'
     + (tick ? '</button>' : '</div>');
@@ -5557,7 +5649,7 @@ function renderSheet() {
           + '<div style="margin:8px 0 12px;"><span style="font-size:14px;font-weight:800;color:' + col + ';">' + word + '</span>'
           + (con.total ? '<span style="font-size:11.5px;color:var(--muted);"> \u00b7 ' + con.total + ' comment' + (con.total === 1 ? '' : 's') + '</span>' : '')
           + '</div>'
-          + respFindLinks(sj.name, sj.location, q.circleId)
+          + itemLinksRow(sheetItemCan(sj) || { name: sj.name || '', location: sj.location || '' }, null, 'tn-links-b')
           + (sj.verdicts && sj.verdicts.length
               ? sj.verdicts.map(function(v) {
                   return '<div style="border-top:1px solid var(--line);padding:8px 0;">'
@@ -5597,7 +5689,7 @@ function renderSheet() {
           + (con.no ? ' \u00b7 ' + con.no + ' no' : '')
           + ' \u00b7 ' + con.total + ' answered</span>' : '')
       + '</div>'
-      + respFindLinks(subj.name, subj.location, q.circleId)
+      + itemLinksRow(sheetItemCan(subj) || { name: subj.name || '', location: subj.location || '' }, null, 'tn-links-b')
       + (subj.verdicts && subj.verdicts.length
           ? '<div style="margin-top:14px;">' + subj.verdicts.map(function(v) {
               return '<div style="border-top:1px solid var(--line);padding:9px 0;">'
@@ -5723,7 +5815,8 @@ function sheetItemHtml(it, idx) {
   // category is the AI's reading of the answer inside the question's frame:
   // Jardin du Luxembourg came out travel, so it wore a bed and offered Booking.
   const can = sheetItemCan(it);
-  const links = can ? itemFindLinks(can, null, null) : plainFindLinks(it.name || '', it.location || '');
+  // An answer the sheet cannot match to an item is read from its name and town.
+  const links = itemLinkButtons(can || { name: it.name || '', location: it.location || '' }, null, true);
   return '<div class="tn-sheet-it">'
     + tnTile(it.name, can ? tnPicKind(can) : (it.category || 'other'), null, 46)
     + '<div class="tn-row-b">'
@@ -6143,7 +6236,7 @@ function tnTile(name, cat, imageUrl, px, photoPath) {
 //                               bucket for equipment.
 //
 // DISPLAY reads category || kind. AFFORDANCES read kind. MATCHING reads
-// primary_category. Never crossed. itemFindLinks may consult primary_category
+// primary_category. Never crossed. tnItemLinks may consult primary_category
 // only as a last resort when kind is absent, which is 72 of 146 rows today.
 //
 // ═══ ONE FIELD LIST FOR AN EMBEDDED CANONICAL ═══════════════════════════════
@@ -6185,64 +6278,112 @@ function canonFacts(can) {
 // Measured 25 Aug: `Dalbello Cabrio mv 130 3dwrap alpine ski boots` was stored
 // with primary_category 'travel' - the eight have no bucket for equipment - so
 // the detail view offered "Find on Booking" for a pair of boots and a map link
-// for an object with no location at all. The tags were perfectly correct
-// ("skiing, alpine, winter sports, Dalbello, footwear, outdoor, equipment");
-// the damage happened when that understanding was squeezed into one of eight.
+// for an object with no location at all. `kind` says what a thing is; the
+// shared type exists only so suggestions compare across accounts. See THE
+// FIELD CONTRACT above.
 //
-// primary_category exists so suggestions can be compared ACROSS ACCOUNTS. It
-// was never a statement about what you can usefully do with a thing. `kind` is:
-// "ski boots" tells you Booking.com is wrong, "travel" does not. See THE FIELD
-// CONTRACT above.
+// ═══ THE WAYS TO REACH A THING: ONE RULE, EVERYWHERE (v0.107.3) ════════════
+// dan, 6 Dec 2026: "every answer or recommendation should give the user as much
+// info as possible ... an item with no connectivity is practically worthless."
+// HaBasta, sent by Test3, reached his Inbox with no link at all: the card for a
+// recommendation sent to you showed the item's website, or nothing.
 //
-// THE HARD RULE COMES FIRST, and it needs no vocabulary at all: A LINK THAT
-// NEEDS A PLACE REQUIRES A PLACE. No location means no map and no hotel
-// booking, whatever any category says. That one line is what stops the boots.
-function itemFindLinks(can, rec, circle) {
-  const f = canonFacts(can);
-  const kinds = interestsForKind(can.kind || '');
-  const has = function(i) { return kinds.indexOf(i) > -1; };
-  const name = encodeURIComponent(f.name);
-  const withPlace = encodeURIComponent(f.name + (f.location ? ' ' + f.location : ''));
-  // kind is absent on 72 of 146 canonicals, so the shared category is allowed
-  // as a LAST resort - never ahead of kind, and never to override the rule above.
-  const fallback = kinds.length ? '' : (f.category || (circle && circle.domain) || '');
-  // A PLACE GOOGLE KNOWS IS A PLACE (v0.107.0), with or without a town typed:
-  // "musee de count" came back with no location and a place id.
-  const isPlace = !!(f.location || can.googlePlaceId);
-  // BOOKING IS FOR SOMEWHERE TO STAY (v0.107.0): a hotel, a ski resort, a town
-  // or a region. Not a garden or a museum - Jardin du Luxembourg was offered
-  // "Find on Booking" because its shared type is travel (dan, 5 Dec).
-  const stay = has('hotel') || has('ski') || tnIsStayWord(can.kind || '')
-    || (!can.kind && /\b(hotel|hostel)\b|מלון/i.test(f.name));
-  let out = '';
-
-  // A place on Google's map is not a book, whatever its shared type says.
-  if (has('book') || (fallback === 'culture' && !can.googlePlaceId) || can.type === 'content') {
-    out += extLink('https://www.amazon.com/s?k=' + name, 'Find on Amazon');
-  } else if (!isPlace) {
-    // NOT A PLACE. It is a thing, or a person we have no address for. Offering
-    // a map for it is nonsense, and offering a hotel booking is worse.
-    if (fallback === 'professional' || has('doctor') || has('service')) {
-      if (!can.linkedinUrl) {
-        out += extLink('https://www.linkedin.com/search/results/all/?keywords=' + name, 'LinkedIn search');
-      }
-    } else {
-      out += extLink('https://www.google.com/search?q=' + name + '&tbm=shop', 'Find to buy');
-    }
+// Until v0.107.3 there were four rules: itemFindLinks (the item page, the
+// answers), domFindLinks (the Library sheet - by the CIRCLE's type, so a garden
+// asked about in a travel circle was offered Booking), respFindLinks (the
+// answer sheet's verdict cards, the same) and the suggestion card's own
+// website-or-nothing. Every screen that shows a thing now asks tnItemLinks,
+// and the server's copy (_shared/item_links.ts: the shared list, the email to
+// a friend) gives the same list; item-links-sim holds the two together.
+//
+// MORE WAYS, NEVER FEWER:
+//   - its own website, when known, first;
+//   - a book: Amazon. Something you buy: Find to buy. A person: LinkedIn;
+//   - a place - or something nothing says is not one: Google Maps, on Google's
+//     own place when we know its id; Booking when it is somewhere to stay;
+//   - Google, always, last.
+// What says a thing is NOT a place still holds: ski boots get no map and no
+// Booking. A bare "basta" - no type, no town - gets Maps and Google, where it
+// used to get "Find to buy". Both shapes of an item are read: camelCase from
+// the app's mapper, snake_case as the server embeds it (canonFacts, above).
+const TN_PLACE_INTERESTS = ['restaurant', 'bar', 'cafe', 'hotel', 'destination', 'shop'];
+// Words people really search with, when there is no town and no tag. The
+// internal drawers ("hobbies", "other") never go into a search (v0.17.4).
+const TN_SEARCH_WORDS = { dining: 1, travel: 1, healthcare: 1, professional: 1, culture: 1 };
+function tnItemLinks(can, moreTags) {
+  if (!can) return [];
+  const name = String(can.name || '').trim();
+  if (!name) return [];
+  const loc = String(can.location || '').trim();
+  const placeId = String(can.googlePlaceId || can.google_place_id || '');
+  const kind = String(can.kind || '');
+  const cat = String(can.primaryCategory || can.primary_category || '');
+  const tags = [].concat(can.aiTags || can.ai_tags || [], moreTags || []).map(String);
+  const located = !!(loc || placeId);
+  // What it is: its kind; with no kind, what its name and tags say ("... ski
+  // boots", tagged "equipment"). A guess from the name never outranks a kind.
+  let ints = interestsForKind(kind);
+  if (!ints.length) ints = interestsForKind(name + ' ' + tags.join(' '));
+  const has = function(i) { return ints.indexOf(i) > -1; };
+  const stayWord = tnIsStayWord(kind);
+  const book = has('book') || can.type === 'content' || (!ints.length && cat === 'culture' && !located);
+  const gear = has('product') || (has('ski') && !located && !stayWord);
+  const person = has('doctor') || has('service') || has('tradesperson') || (!ints.length && cat === 'professional');
+  const place = located || (!gear && TN_PLACE_INTERESTS.some(has)) || (!ints.length && !book && !person);
+  const stay = has('hotel') || stayWord || (has('ski') && located);
+  const withPlace = encodeURIComponent(name + (loc ? ' ' + loc : ''));
+  const out = [];
+  const site = can.websiteUrl || can.website_url;
+  if (site) out.push({ key: 'web', label: 'Website', url: String(site) });
+  if (book) {
+    out.push({ key: 'amazon', label: 'Find on Amazon', url: 'https://www.amazon.com/s?k=' + encodeURIComponent(name) });
   } else {
-    if (stay) out += extLink('https://www.booking.com/searchresults.html?ss=' + withPlace, 'Find on Booking');
-    // It has a place, so a map is always useful whatever it is.
-    if (!can.googleUrl) out += extLink(mapsUrlFor(can), 'Google Maps');
+    if (gear) out.push({ key: 'buy', label: 'Find to buy', url: 'https://www.google.com/search?q=' + encodeURIComponent(name) + '&tbm=shop' });
+    if (person) {
+      const li = can.linkedinUrl || can.linkedin_url;
+      out.push(li ? { key: 'linkedin', label: 'LinkedIn', url: String(li) }
+        : { key: 'linkedin', label: 'LinkedIn search', url: 'https://www.linkedin.com/search/results/all/?keywords=' + encodeURIComponent(name) });
+    }
+    if (place && !gear) {
+      if (stay) out.push({ key: 'booking', label: 'Find on Booking', url: 'https://www.booking.com/searchresults.html?ss=' + withPlace });
+      // GOOGLE MAPS OPENS THE PLACE ITSELF when Google has confirmed it
+      // (v0.107.0): the place id (0064) is the one thing of Google's we keep.
+      const gu = can.googleUrl || can.google_url;
+      out.push({ key: 'maps', label: 'Google Maps', url: gu ? String(gu)
+        : 'https://www.google.com/maps/search/?api=1&query=' + withPlace + (placeId ? '&query_place_id=' + encodeURIComponent(placeId) : '') });
+    }
   }
-
-  // Always last, always useful: the thing plus wherever it is, or failing that
-  // the first tag, so a bare name is not searched on its own.
-  const tag0 = (can.aiTags && can.aiTags.length) ? String(can.aiTags[0])
-             : ((rec && rec.tags && rec.tags.length) ? String(rec.tags[0]) : '');
-  const disambig = f.location || tag0 || '';
-  out += extLink('https://www.google.com/search?q='
-    + encodeURIComponent(f.name + (disambig ? ' ' + disambig : '')), 'Search Google');
+  const disambig = loc || tags[0] || (TN_SEARCH_WORDS[cat] ? cat : '');
+  out.push({ key: 'google', label: 'Search Google', url: 'https://www.google.com/search?q=' + encodeURIComponent(name + (disambig ? ' ' + disambig : '')) });
   return out;
+}
+
+// THE BUTTONS, wherever a thing is shown. A telephone first - pressing beats
+// searching (v0.41.0) - and WhatsApp when the number is one WhatsApp can open;
+// then the ways above. `compact` is for a row in a list: "Call", not the number.
+function itemLinkButtons(can, moreTags, compact) {
+  if (!can) return '';
+  let out = '';
+  const phone = String(can.phone || '').trim();
+  if (phone) {
+    const e164 = phoneE164(phone);
+    out += '<a href="tel:' + esc(phone) + '" class="btn btn-primary btn-sm" style="text-decoration:none;">\u260E\uFE0F ' + esc(compact ? 'Call' : phone) + '</a>';
+    // Only a number WhatsApp can open: a button that goes nowhere is worse than none.
+    if (phoneDialable(e164)) {
+      out += '<a href="https://wa.me/' + esc(e164.replace(/\D/g, '')) + '" target="tn_ext" rel="noopener" class="btn btn-secondary btn-sm" style="text-decoration:none;">WhatsApp</a>';
+    }
+  }
+  tnItemLinks(can, moreTags).forEach(function(l) { out += extLink(l.url, l.label); });
+  return out;
+}
+function itemLinksRow(can, moreTags, cls) {
+  const b = itemLinkButtons(can, moreTags, true);
+  return b ? '<div class="tn-links' + (cls ? ' ' + cls : '') + '">' + b + '</div>' : '';
+}
+// For a message (WhatsApp, email text): the same ways, one per line.
+const TN_LINK_WORDS = { web: 'Website', amazon: 'Amazon', buy: 'Buy', linkedin: 'LinkedIn', booking: 'Booking', maps: 'Google Maps', google: 'Google' };
+function itemLinksText(can, moreTags) {
+  return tnItemLinks(can, moreTags).map(function(l) { return TN_LINK_WORDS[l.key] + ': ' + l.url; }).join('\n');
 }
 
 // Somewhere you would stay: a town, a region, an island, a resort.
@@ -6252,37 +6393,23 @@ function tnIsStayWord(kind) {
     'עיר', 'כפר', 'אי'].some(function(w) { return k.indexOf(' ' + w + ' ') >= 0; });
 }
 
-// GOOGLE MAPS OPENS THE PLACE ITSELF when Google has confirmed it (v0.107.0):
-// the place id (0064) is the one thing of Google's we keep, and this is what it
-// is for. Without one, a search for the name and the town.
-function mapsUrlFor(can) {
-  const f = canonFacts(can);
-  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(f.name + (f.location ? ' ' + f.location : ''))
-    + (can.googlePlaceId ? '&query_place_id=' + encodeURIComponent(can.googlePlaceId) : '');
-}
-
 // THE THING AN ANSWER IS ABOUT, AND ITS LINKS (v0.107.0). dan, 5 Dec: "why not
 // add the link to google google maps booking and whatever to the answers in the
 // inbox why wait to the saved or answer sheet". An answer's links come from the
-// thing it names, as Saved's do (itemFindLinks) - never from the circle that
+// thing it names, as Saved's do (tnItemLinks) - never from the circle that
 // was asked: a garden named in a dining circle got restaurant links. Until its
-// item has loaded, the name and town alone: Maps if there is a town, and Google.
+// item has loaded, the name and town alone, read by the same rule.
 function respCan(resp) {
   if (!resp) return null;
   return resp.can || (resp.canonicalId ? AppState.canonicalById(resp.canonicalId) : null) || null;
 }
-function plainFindLinks(name, loc) {
-  if (!name) return '';
-  return (loc ? extLink('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(name + ' ' + loc), 'Google Maps') : '')
-    + extLink('https://www.google.com/search?q=' + encodeURIComponent(name + (loc ? ' ' + loc : '')), 'Search Google');
-}
-function answerFindLinks(resp) {
-  const can = respCan(resp);
-  return can ? itemFindLinks(can, null, null) : plainFindLinks(resp.recName || '', resp.recLoc || '');
+// An answer whose item has not loaded yet is drawn from what was typed - the
+// name and the town - which the one rule reads like any other item.
+function respItem(resp) {
+  return respCan(resp) || (resp && resp.recName ? { name: resp.recName, location: resp.recLoc || '' } : null);
 }
 function answerLinksHtml(resp) {
-  const links = answerFindLinks(resp);
-  return links ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' + links + '</div>' : '';
+  return itemLinksRow(respItem(resp), null, 'tn-links-b');
 }
 
 // THE FACTS LINE. Every card that names an item uses this, so a field cannot be
@@ -7131,10 +7258,9 @@ async function handleDeleteRec(btn) {
 // 1 Dec: the short one. The link keeps https:// (see inviteMessageFor).
 function recShareText(rec, can, inviteUrl) {
   const line1 = '\ud83d\udca1 ' + can.name + (can.location ? ' \u00b7 ' + can.location : '') + (can.category ? ' (' + can.category + ')' : '');
-  const link = can.location
-    ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(can.name + ' ' + can.location)
-    : 'https://www.google.com/search?q=' + encodeURIComponent(can.name);
-  return line1 + (rec.note ? '\n' + rec.note : '') + '\n' + link
+  // Every way to reach it, one per line, from the one rule (v0.107.3) - it was
+  // one Maps link, or a search when there was no town.
+  return line1 + (rec.note ? '\n' + rec.note : '') + '\n' + itemLinksText(can, rec.tags)
     + (inviteUrl ? '\n\nI keep my recommendations on Trustnet. Join me there:\n' + inviteUrl : '');
 }
 
@@ -7693,6 +7819,10 @@ function recCardHtml(rec, clickable, opts) {
     + (rec.note ? '<div class="rec-note tn-quote" dir="auto">\u201c' + esc(rec.note) + '\u201d</div>' : '')
     + ((opts && opts.group) ? libQuestionLineHtml(opts.group) : '')
     + (badges ? '<div class="rec-footer">' + badges + '</div>' : '')
+    // ON THE ROW, WITHOUT A TAP (v0.107.3). dan, 6 Dec: "also in saved ... an
+    // item with no connectivity is practically worthless". A link pressed here
+    // opens the link, not the item (the click handler lets it through).
+    + itemLinksRow(can, rec.tags, 'tn-rec-links')
     + '</div>'
     + '</div>';
 }
@@ -7701,87 +7831,8 @@ function recCardHtml(rec, clickable, opts) {
    VIEW: REC DETAIL
    ═══════════════════════════════════════════════ */
 
-function domFindLinks(name, loc, dom, cat, tags) {
-  if (!name) return '';
-  // The item's own AI category outranks the circle's domain (a ski-gear brand
-  // in a travel-typed circle must NOT get a Booking button — v0.17.1)
-  const eff = cat || dom || '';
-  // Google query disambiguator (v0.17.4): location > first AI tag > a category
-  // word that humans actually search. Internal drawer names like "hobbies"
-  // never leak into queries — tags ("ski") are the real search words.
-  const tag0 = (tags && tags.length) ? String(tags[0]) : '';
-  const SEARCHABLE_CATS = { dining: 1, travel: 1, healthcare: 1, professional: 1, culture: 1 };
-  const disamb = loc ? loc : (tag0 ? tag0 : (SEARCHABLE_CATS[eff] ? eff : ''));
-  const gq = encodeURIComponent(name + (disamb ? ' ' + disamb : ''));
-  const q = encodeURIComponent(name + (loc ? ' ' + loc : ''));
-  const qn = encodeURIComponent(name);
-  let out = '';
-  if (eff === 'culture') {
-    out += extLink('https://www.amazon.com/s?k=' + qn, 'Amazon');
-  } else if (eff === 'travel') {
-    out += extLink('https://www.booking.com/searchresults.html?ss=' + q, 'Booking');
-    out += extLink('https://www.google.com/maps/search/?api=1&query=' + q, 'Maps');
-  } else if (eff === 'professional') {
-    out += extLink('https://www.linkedin.com/search/results/all/?keywords=' + qn, 'LinkedIn');
-  } else if (eff === 'dining' || eff === 'healthcare' || eff === 'home') {
-    if (loc) out += extLink('https://www.google.com/maps/search/?api=1&query=' + q, 'Maps');
-  } else {
-    // hobbies / products / other: Maps only when there is an actual place
-    if (loc) out += extLink('https://www.google.com/maps/search/?api=1&query=' + q, 'Maps');
-  }
-  out += extLink('https://www.google.com/search?q=' + gq, 'Google');
-  return out;
-}
 
-function respFindLinks(name, loc, circleId) {
-  const c = circleId ? AppState.circleById(circleId) : null;
-  const links = domFindLinks(name, loc, c ? c.domain : '', '', arguments.length > 3 ? arguments[3] : []);
-  if (!links) return '';
-  return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' + links + '</div>';
-}
 
-function networkFeedHtml() {
-  if (AppState.isDemoMode) return '';
-  if (!AppState._feedFetched) {
-    AppState._feedFetched = true;
-    sb.rpc('network_feed').then(function(res) {
-      if (res.error) { console.error('feed', res.error); return; }
-      AppState._feed = res.data || [];
-      if (AppState.currentView === 'home') renderApp();
-    });
-  }
-  const items = AppState._feed;
-  const header = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">'
-    + '<h2 style="font-size:15px;font-weight:700;color:var(--ink);">Shared by people you trust</h2>'
-    + '<button class="btn btn-ghost btn-sm" data-action="refresh-feed">↻ Refresh</button>'
-    + '</div>';
-  if (items.length === 0) {
-    return header
-      + '<div style="font-size:12px;color:var(--muted);padding:14px 16px;background:var(--field);border:1px dashed var(--line);border-radius:10px;margin-bottom:26px;line-height:1.6;">Nothing shared yet. When someone who trusts you (and whom you trust back in the same domain) shares a recommendation to their network, it appears here.</div>';
-  }
-  const cards = items.slice(0, 10).map(function(f, i) {
-    const inLib = AppState.userRecs.some(function(r) { return r.canonicalId === f.canonical_id; });
-    const stars = f.rating ? '★★★★★'.slice(0, f.rating) + '☆☆☆☆☆'.slice(0, 5 - f.rating) : '';
-    const links = domFindLinks(f.can_name || '', f.can_location || '', f.domain || '', f.primary_category || '', f.ai_tags || []);
-    return '<div class="card" style="margin-bottom:10px;"><div class="card-body">'
-      + '<div style="display:flex;gap:12px;align-items:flex-start;">'
-      + '<div style="font-size:24px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:var(--field);border-radius:10px;flex-shrink:0;">' + esc(f.can_emoji || '📌') + '</div>'
-      + '<div style="flex:1;min-width:0;">'
-      + '<div dir="auto" style="font-size:14px;font-weight:700;color:var(--ink);">' + esc(f.can_name || '') + '</div>'
-      + '<div style="font-size:11px;color:var(--muted);">' + esc(f.can_category || '') + (f.can_location ? ' · ' + esc(f.can_location) : '') + '</div>'
-      + '<div style="font-size:11px;color:var(--accent-fg);margin-top:4px;">📣 ' + esc(f.recommender_name || 'Someone') + ' shared this from their ' + esc(f.circle_name || f.domain || '') + ' circle</div>'
-      + (stars ? '<div style="font-size:11px;color:var(--warn);margin-top:3px;">' + stars + '</div>' : '')
-      + (f.note ? '<div dir="auto" style="font-size:12px;color:var(--ink-2);line-height:1.6;margin-top:6px;">' + esc(f.note) + '</div>' : '')
-      + (links ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">' + links + '</div>' : '')
-      + '<div style="margin-top:10px;">'
-      + (inLib
-          ? '<span style="font-size:12px;color:var(--accent-fg);font-weight:600;">✓ Saved</span>'
-          : '<button class="btn btn-primary btn-sm" data-action="save-from-feed" data-feed-idx="' + i + '">+ Save</button>')
-      + '</div>'
-      + '</div></div></div></div>';
-  }).join('');
-  return header + '<div style="margin-bottom:26px;">' + cards + '</div>';
-}
 
 function homeAskHtml() {
   return '<div style="background:linear-gradient(135deg,var(--sidebar),var(--sidebar));border-radius:16px;padding:16px 18px;margin-bottom:22px;">'
@@ -8285,24 +8336,11 @@ function renderRecDetail() {
 
   const statusColors = { available:'var(--accent)', visited:'var(--warn-line)', saved:'var(--accent-fg)', dismissed:'var(--muted)' };
 
-  let linksHtml = '';
-  // Links stored on the canonical itself (when known)
-  // A recommendation you cannot act on is not a recommendation. Until v0.41.0
-  // the number lived inside the note as prose: read it, select it, copy it,
-  // switch apps, paste. These go FIRST — pressing beats searching.
-  if (can.phone) {
-    const e164 = phoneE164(can.phone);
-    linksHtml += '<a href="tel:' + esc(can.phone) + '" class="btn btn-primary btn-sm" style="text-decoration:none;">\u260E\uFE0F ' + esc(can.phone) + '</a>';
-    // Only when it is a number WhatsApp can open. A half-normalised value makes
-    // a button that goes nowhere, which is worse than no button.
-    if (phoneDialable(e164)) {
-      linksHtml += '<a href="https://wa.me/' + esc(e164.replace(/\D/g, '')) + '" target="tn_ext" rel="noopener" class="btn btn-secondary btn-sm" style="text-decoration:none;">WhatsApp</a>';
-    }
-  }
-  if (can.websiteUrl) linksHtml += extLink(can.websiteUrl, '🌐 Website');
-  if (can.googleUrl) linksHtml += extLink(can.googleUrl, 'Google Maps');
-  if (can.linkedinUrl) linksHtml += extLink(can.linkedinUrl, 'LinkedIn');
-  linksHtml += itemFindLinks(can, rec, circle);
+  // EVERY WAY TO REACH IT (v0.107.3): the telephone and WhatsApp first -
+  // pressing beats searching (v0.41.0) - then its website, the map, Booking
+  // where it is somewhere to stay, and Google. The same buttons as every other
+  // screen that shows a thing (itemLinkButtons), so they cannot drift apart.
+  let linksHtml = itemLinkButtons(can, rec.tags, false);
   // Context: what is this, where did it come from.
   // v0.38.0: an item can answer MANY questions — three people answering three
   // different questions with "Silverton" is the point of the product, not a
@@ -8422,8 +8460,11 @@ function renderTasteMatch() {
     AppState._tmFetched = true;
     fnGet('taste-matches').then(function(d) {
       AppState._tmData = ((d && d.matches) || []).map(function(m, i) {
-        return { id: 'tm' + i, canonical: { name: m.canonical && m.canonical.name, category: m.canonical && m.canonical.category,
-                 location: m.canonical && m.canonical.location, imageEmoji: (m.canonical && m.canonical.image_emoji) || '🌟' },
+        // The item in the app's one shape, so the one link rule reads it
+        // (v0.107.3): the server now sends its kind, Google's id and website.
+        const can = mapCanonical(m.canonical || {});
+        can.imageEmoji = (m.canonical && m.canonical.image_emoji) || '🌟';
+        return { id: 'tm' + i, canonical: can,
                  note: m.note || '', rating: m.rating || 0, tags: m.tags || [], matchScore: m.match_score || 0 };
       });
       if (AppState.currentView === 'taste-match') renderApp();
@@ -8462,6 +8503,8 @@ function renderTasteMatch() {
         + (stars(tm.rating))
         + '<div style="font-size:12px;color:var(--ink-2);line-height:1.6;margin:8px 0;">' + esc(tm.note) + '</div>'
         + (tm.tags ? '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px;">' + tm.tags.map(function(t){return'<span class="chip" style="font-size:10px;">#'+esc(t)+'</span>';}).join('') + '</div>' : '')
+        // EVERY WAY TO REACH IT (v0.107.3), as on every screen that shows a thing.
+        + itemLinksRow(can, tm.tags, 'tn-links-b')
         + '<button class="btn btn-secondary btn-sm" data-action="request-intro" data-tm-id="' + esc(tm.id) + '">Request introduction</button>'
         + '</div>'
         + '</div>';
@@ -11841,6 +11884,10 @@ document.addEventListener('click', function(e) {
   }
   const target = e.target.closest('[data-action]');
   if (!target) return;
+  // A LINK INSIDE A ROW OPENS THE LINK (v0.107.3): Saved's rows carry their
+  // links and the row itself opens the item. A press on a link is the link's.
+  const pressedLink = e.target.closest('a[href]');
+  if (pressedLink && pressedLink !== target && target.contains(pressedLink)) return;
   const action = target.dataset.action;
 
   if (action === 'nav') {
@@ -12311,8 +12358,12 @@ document.addEventListener('click', function(e) {
     qUpdateSendLabel();
     ssUpdateSendLabel();
   }
+  else if (action === 'pick-q-place') {
+    qPickPlace(target);
+  }
   else if (action === 'q-pick-item') {
     AppState.queryItemId = target.dataset.recId;
+    qPlaceClear();
     const res = document.getElementById('q-item-results');
     const box = document.getElementById('q-item-search');
     if (res) res.style.display = 'none';
@@ -12549,6 +12600,7 @@ document.addEventListener('input', function(e) {
       res.style.display = v && !looksLikeLink(v) ? 'block' : 'none';
     }
     qShowNewFields(v);
+    qPlaceTyped(v);
     if (looksLikeLink(v)) { clearTimeout(window._qLinkT); window._qLinkT = setTimeout(qReadLink, 500); }
     return;
   }

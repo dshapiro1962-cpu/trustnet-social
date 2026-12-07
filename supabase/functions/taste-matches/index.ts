@@ -4,6 +4,7 @@
 // NEVER returns matched_user_id, names, or any identifying info.
 // ============================================================================
 import { adminClient, getUserId, json, err, handleOptions } from "../_shared/utils.ts";
+import { ITEM_LINK_FIELDS } from "../_shared/item_links.ts";
 
 Deno.serve(async (req) => {
   const pre = handleOptions(req);
@@ -26,7 +27,12 @@ Deno.serve(async (req) => {
   // 2. Pull a few highly-rated recs from each matched user (service role)
   const { data: recs } = await admin
     .from("recommendations")
-    .select("owner_id, note, rating, tags, canonicals(name, category, location, image_emoji)")
+    // EVERY WAY TO REACH IT (v0.107.3): what the app's one link rule reads -
+    // its kind, Google's id, website, phone - so a match arrives with Maps,
+    // Booking or Google like every other item. It came with a name and a town.
+    // The shared table is readable by anyone signed in; nothing here names
+    // the person who saved it.
+    .select("owner_id, note, rating, tags, canonicals(" + ITEM_LINK_FIELDS + ", category, image_emoji, phone)")
     .in("owner_id", matchedIds)
     .gte("rating", 4)
     .order("rating", { ascending: false })

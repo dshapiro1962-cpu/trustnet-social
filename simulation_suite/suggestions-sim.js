@@ -61,7 +61,9 @@ ck('which circle THEY filed it in is never consulted',
    !/contributor.*circle_id/.test(sweep.replace(/\/\/.*/g, '')));
 
 // ── the Inbox surface ───────────────────────────────────────────────────────
-ck('suggestions render in the INBOX, not a new tab', /function suggestionsSectionHtml/.test(web));
+// 6 Dec 2026 (v0.107.3): suggestionsSectionHtml had no caller (the Inbox draws the cards in its
+// own list, under its 'suggested' filter) and was removed; this asks the list that IS drawn.
+ck('suggestions render in the INBOX, not a new tab', /sgs\.map\(suggestionCardHtml\)/.test(web));
 ck('...in their own colour', /#5B3E9E/.test(web));
 ck('the card states the trust chain', /answered a question with this/.test(web));
 ck('...naming the shared circle and the interest', /You share ' \+ esc\(circles\.join/.test(web));
@@ -307,7 +309,7 @@ if (typeof forKind === 'function' && typeof customMatches === 'function') {
 const vm2 = require('vm');
 let app2 = appSrc.slice(appSrc.indexOf('<script>', appSrc.indexOf('supabase.min.js')) + 8);
 app2 = app2.slice(0, app2.indexOf('</script>'));
-app2 += ';globalThis.__s={suggestionCardHtml,suggestionsSectionHtml,AppState};';
+app2 += ';globalThis.__s={suggestionCardHtml,AppState};';
 const el2 = () => ({ value:'', style:{}, dataset:{}, textContent:'', innerHTML:'',
   classList:{add(){},remove(){},toggle(){},contains(){return false;}}, addEventListener(){},
   appendChild(){}, remove(){}, focus(){}, querySelector:()=>null, querySelectorAll:()=>[] });
@@ -344,7 +346,10 @@ ck('RENDER: it shows the item name', cardHtml.indexOf('Jackson Hole Mountain Res
 ck('RENDER: it shows the kind', cardHtml.indexOf('ski resort') >= 0);
 ck('RENDER: it names who vouched for it', cardHtml.indexOf('Dany') >= 0);
 ck('RENDER: it names the shared circle', cardHtml.indexOf('ski') >= 0);
-ck('RENDER: the section is not empty', S.suggestionsSectionHtml().indexOf('FROM YOUR CIRCLES') >= 0);
+// RETIRED 6 Dec 2026: 'RENDER: the section is not empty' called suggestionsSectionHtml, which
+// nothing in the app called; removed in v0.107.3. The card itself is rendered above.
+ck('RENDER: the card carries the ways to reach it - Maps and Google (dan, 6 Dec)',
+   /google\.com\/maps/.test(cardHtml) && /google\.com\/search/.test(cardHtml));
 const broken = S.suggestionCardHtml({ id:'s2', canonical_id:'gone', matched_circles:[], status:'pending' });
 ck('RENDER: an undescribable item says so rather than vanishing',
    broken.length > 0 && broken.indexOf('could not be loaded') >= 0);

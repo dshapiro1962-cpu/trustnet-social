@@ -74,6 +74,14 @@ const ctx = {
   // which runs the real app; here it stands in, like recShareText above.
   personalInviteLink: async () => 'https://trustnetsocial.com/i/test',
   newInviteToken: () => 'test-token',
+  // Since v0.107.2 friends not on Trustnet go to send-rec. This answers as the
+  // real one does for a WhatsApp friend before Meta approves the template
+  // (rec-delivery-sim runs the real function): not sent, invitation made - so
+  // the app draws its tap-to-send button. The sim crashed here from v0.107.2
+  // to 6 Dec: neither this nor tnShowResult was stubbed.
+  fnPost: async (fn, body) => ({ results: (body.member_ids || []).map((id) => ({ member_id: id, channel: 'whatsapp', ok: false,
+    error: 'whatsapp_template_pending', invite_url: 'https://trustnetsocial.com/i/srv' })) }),
+  tnShowResult: () => {},
   toast: () => {},
   loadUserData: async () => {},
   AppState: {

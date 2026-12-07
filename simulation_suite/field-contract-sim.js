@@ -37,7 +37,9 @@ const blocks = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/scrip
 let src = blocks.reduce((a, b) => (b.length > a.length ? b : a), '');
 src += ';globalThis.__x = { AppState,'
      + ' facts: (typeof itemFactsText === "function") ? itemFactsText : null,'
-     + ' links: (typeof itemFindLinks === "function") ? itemFindLinks : null,'
+     // 6 Dec 2026 (v0.107.3): itemFindLinks became tnItemLinks, the ONE rule every screen
+     // draws from (item-links-sim). Same question asked of it: which links, as one string.
+     + ' links: (typeof tnItemLinks === "function") ? function (can, rec) { return tnItemLinks(can, rec && rec.tags).map(function (l) { return l.url; }).join(" "); } : null,'
      + ' FIELDS: (typeof CANONICAL_FIELDS === "string") ? CANONICAL_FIELDS : null };';
 
 const el = () => ({ value:'', textContent:'', style:{}, dataset:{}, innerHTML:'', disabled:false,
@@ -94,7 +96,7 @@ const ck = (n, c, x) => {
 
   console.log('\n-- the contract is written down and shared --\n');
   ck('CANONICAL_FIELDS exists', !!X.FIELDS);
-  ck('itemFindLinks exists', !!X.links);
+  ck('tnItemLinks exists (was itemFindLinks)', !!X.links);
   if (!X.FIELDS || !X.links) {
     console.log('\n  ' + (useOld ? 'BASELINE v0.77.0 (must FAIL)' : 'PATCHED') + ': '
       + pass + ' passed, ' + fail + ' failed');
@@ -122,7 +124,7 @@ const ck = (n, c, x) => {
   ck('...it offers somewhere to buy them instead', /tbm=shop/.test(bootLinks));
   ck('...and a plain search, always', /google\.com\/search/.test(bootLinks));
 
-  console.log('\n-- THE HARD RULE: a place link requires a place --\n');
+  console.log('\n-- THE HARD RULE: a place link requires something that IS a place --\n');
   // Same item, still travel-classified, but now WITH a location: the rule is
   // about the place, not about defeating the category.
   const resort = { id:'b2', name:'Avoriaz 1800', kind:'ski resort',
@@ -132,8 +134,13 @@ const ck = (n, c, x) => {
      /booking\.com/.test(resortLinks) && /maps/.test(resortLinks));
   const noPlace = { id:'b3', name:'Some Hotel', kind:'hotel', location:'',
                     primaryCategory:'travel', aiTags:[] };
-  ck('NEG - even a hotel gets no map when we do not know where it is',
-     !/maps/.test(X.links(noPlace, rec, null)) && !/booking/.test(X.links(noPlace, rec, null)));
+  // RETIRED 6 Dec 2026: 'NEG - even a hotel gets no map when we do not know where it is'.
+  // dan, 6 Dec: "an item with no connectivity is practically worthless" - a hotel
+  // is a place whether or not we know its town, so a Maps and a Booking search on
+  // its name are more ways to reach it, never wrong ones. What still holds is the
+  // boots above: something that is NOT a place gets no map and no Booking.
+  ck('a hotel with no town still gets Booking and a Maps search on its name (dan, 6 Dec)',
+     /maps/.test(X.links(noPlace, rec, null)) && /booking/.test(X.links(noPlace, rec, null)));
 
   console.log('\n-- one item, one description, everywhere --\n');
   // The two shapes the same row arrives in - camelCase from loadUserData, raw
