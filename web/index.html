@@ -3118,7 +3118,7 @@ const NAME_PROMPT_FROM = Date.parse('2026-09-09T16:55:00Z');
 // The Trustnet business number, in one place: the invite join and the
 // sign-in both open WhatsApp with it.
 const TN_WA_NUMBER = '972587786049';
-const APP_VERSION = 'v0.107.3 · live';
+const APP_VERSION = 'v0.107.4 · live';
 (function(){ var e = document.getElementById('app-version-footer'); if (e) e.textContent = APP_VERSION; })();
 // The strip is the version marker now. Static "BETA" cannot break; the version
 // is driven by the constant so a bump can never silently stop showing.
@@ -3126,6 +3126,7 @@ const APP_VERSION = 'v0.107.3 · live';
 
 function showView(name, params) {
   if (name !== 'inbox') AppState._inboxPrevSeen = null;
+  if (AppState.currentView === 'query' && name !== 'query') qForget();
   AppState.currentView = name;
   AppState.viewParams = params || {};
   AppState.activeFilter = 'all';
@@ -4319,6 +4320,20 @@ async function qReadLink() {
   say(r.needs_review ? 'Filled what I could \u2014 check the name.' : 'Got it \u2014 check it over and send.');
 }
 
+// A NEW RECOMMEND STARTS EMPTY (v0.107.4). dan, 16 Dec: Recommend opened from
+// his ski circle with Dyo Liskaria already picked - sent earlier from his
+// leros circle - so Send would have sent it to the ski circle. The pick is
+// kept after a send on purpose (a second press re-sends THAT item, never a
+// copy), but nothing ended it when the screen was left. Leaving the screen now
+// ends it, and a link read there with it, as the Save sheet does when it opens
+// (modalAddRec). Switching verb or circle stays on the screen and keeps it.
+function qForget() {
+  AppState.queryItemId = null;
+  Q_LINK_READ = '';
+  AppState._ingestUrl = null;
+  AppState._ingestImage = null;
+}
+
 function qShowPickedItem() {
   const host = document.getElementById('q-item-picked');
   if (!host) return;
@@ -4732,8 +4747,10 @@ async function handleSendRecFromCircle(btn) {
     if (!saved) { btn.disabled = false; btn.textContent = label; return; }
     rec = saved.rec;
     can = saved.can;
-    // From here it IS saved: a second press sends this one, not a copy.
-    AppState.queryItemId = rec.id;
+    // From here it IS saved: a second press sends this one, not a copy - if
+    // the screen is still open. Closed while it saved, the pick would outlive
+    // it and be the next Recommend's (v0.107.4).
+    if (AppState.currentView === 'query') AppState.queryItemId = rec.id;
     const box = document.getElementById('q-item-search');
     if (box) box.value = '';
     const res = document.getElementById('q-item-results');

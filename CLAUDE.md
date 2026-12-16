@@ -852,6 +852,25 @@ Added 6 Dec:
   where this checkout has CRLF, and two sims (codeless, schema) count one
   check differently for that reason alone
 
+Added 16 Dec:
+
+- `recommend-fresh-sim.js` — **a new Recommend starts empty** (v0.107.4).
+  dan pressed Recommend on his ski circle and it opened with Dyo Liskaria
+  picked, sent earlier from his leros circle; Send would have sent it to the
+  ski circle. The pick (`AppState.queryItemId`) is kept after a send on
+  purpose - a second press re-sends THAT item, never a copy - but nothing ended
+  it when the screen was left. Now leaving the screen (`showView` away from
+  `query`) calls `qForget`: the pick, and a link read there, whose website and
+  picture went onto the NEXT new thing typed, and which was never read again if
+  pasted again. A send still SAVING when the screen is closed no longer sets
+  the pick. Switching verb or circle keeps it, as before. Runs the REAL app
+  signed in, phone (390 x 664) and computer (1280 x 800, dan's window),
+  against a stub that REMEMBERS writes (the app reloads after a send); the
+  mid-save close is made certain by HOLDING the save. Baseline `pre-v0.107.4/`;
+  control fails 9 of 28, and shows Send on ski sending Dyo Liskaria to both
+  ski friends (the 19 it passes are preconditions and what must not change);
+  five sabotages, each counted once, each caught
+
 Added 6 Oct:
 
 - `version-check-sim.js` — the app notices when it is out of date and replaces
