@@ -1223,4 +1223,18 @@ Decided or found, not built yet:
    for `en`)**, three body parameters in this order: who, what · where, the
    invitation link. When Meta approves it, set the Supabase secret
    `WA_REC_TEMPLATE=trustnet_rec_v1`; nothing else changes. Until then those
-   friends get the app's tap-to-send button.
+   friends get the app's tap-to-send button. **APPROVED by Meta (Active,
+   seen 13 Dec 2026) and `WA_REC_TEMPLATE=trustnet_rec_v1` SET the same day**
+   - `send-rec` reads it on every send, no redeploy. Not yet seen arriving on
+   a real phone. Submitted by dan 10 Dec 2026, category MARKETING (the friend did not ask for
+   it and it invites them to join - Meta moves such a "Utility" template to
+   Marketing anyway), no header, footer or buttons (the link is `{{3}}` in
+   the body, where `send-rec` puts it). Body as submitted - Meta refuses a
+   body that STARTS OR ENDS with a variable, hence the first and last lines:
+   "Hi! {{1}} recommends {{2}} for you. / To see it and join them on
+   Trustnet, open your personal invitation: {{3}} / Trustnet -
+   recommendations from people you trust." Marketing messages count against
+   Meta's per-person limit, so one may now and then not be delivered; the
+   send is accepted and fails later, which `send-rec` does not see. Do NOT
+   set the secret before the template is Active: every WhatsApp send would
+   be refused (the app would still fall back to its tap-to-send button)
