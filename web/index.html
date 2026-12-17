@@ -3118,7 +3118,7 @@ const NAME_PROMPT_FROM = Date.parse('2026-09-09T16:55:00Z');
 // The Trustnet business number, in one place: the invite join and the
 // sign-in both open WhatsApp with it.
 const TN_WA_NUMBER = '972587786049';
-const APP_VERSION = 'v0.108.0 · live';
+const APP_VERSION = 'v0.108.1 · live';
 (function(){ var e = document.getElementById('app-version-footer'); if (e) e.textContent = APP_VERSION; })();
 // The strip is the version marker now. Static "BETA" cannot break; the version
 // is driven by the constant so a bump can never silently stop showing.
@@ -4456,9 +4456,14 @@ function renderQuery() {
     + '</div>'
     + '</div>'
 
-    + '<div id="q-routing" style="background:var(--field);border-radius:8px;padding:12px;display:none;">'
-    + '<div style="font-size:12px;color:var(--muted);">Routing preview loading\u2026</div>'
-    + '</div>'
+    // Ask only (v0.108.1). On Recommend the list above already names everyone
+    // and how each is reached, and this box counted the way a member was ADDED,
+    // so a friend on Trustnet showed as WhatsApp. dan: "remove".
+    + (mode === 'ask'
+        ? '<div id="q-routing" style="background:var(--field);border-radius:8px;padding:12px;display:none;">'
+          + '<div style="font-size:12px;color:var(--muted);">Routing preview loading\u2026</div>'
+          + '</div>'
+        : '')
 
     // To a whole WhatsApp group, from you (v0.108.0). ABOVE Send, which a
     // phone holds at the foot of the screen: below it, it would be out of sight.

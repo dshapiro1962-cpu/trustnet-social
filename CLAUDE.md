@@ -911,6 +911,18 @@ Added 17 Dec:
   WhatsApp itself, and whether an iPhone keeps the app when you come back.
   A drawing in a RENDER function must not fetch: the first draft fetched the
   circle's link inside `modalShareRec`, and two vm sims that lift it crashed
+- `recommend-box-sim.js` — Recommend no longer shows the grey contacts box
+  (v0.108.1; dan: "remove"). "4 contacts · 3 WhatsApp · 1 email" sat under a
+  list that already names everyone and how each is reached, and it counted
+  the way a member was ADDED, so a friend on Trustnet showed as WhatsApp.
+  `#q-routing` is now drawn on Ask only, where it carries Degree 2's "+D2
+  anonymous"; the verb switch redraws the screen, so the box goes and comes
+  back with it. Judged as DRAWN, and the screen's text is read for "N
+  contacts". Harness copied from `whatsapp-choice-sim`. Baseline
+  `pre-v0.108.1/`; control fails 5 of 16 (the 11 it passes are preconditions
+  and what must not change: Ask, Degree 2, the list, Send); two sabotages -
+  the box back on Recommend, the box off Ask too - each counted once, each
+  caught
 
 Added 6 Oct:
 
