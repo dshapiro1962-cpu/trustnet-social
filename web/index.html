@@ -3118,7 +3118,7 @@ const NAME_PROMPT_FROM = Date.parse('2026-09-09T16:55:00Z');
 // The Trustnet business number, in one place: the invite join and the
 // sign-in both open WhatsApp with it.
 const TN_WA_NUMBER = '972587786049';
-const APP_VERSION = 'v0.107.4 · live';
+const APP_VERSION = 'v0.108.0 · live';
 (function(){ var e = document.getElementById('app-version-footer'); if (e) e.textContent = APP_VERSION; })();
 // The strip is the version marker now. Static "BETA" cannot break; the version
 // is driven by the constant so a bump can never silently stop showing.
@@ -4179,6 +4179,7 @@ function qApplyDegreeToWho() {
 }
 
 function qUpdateSendLabel() {
+  tnWaWayRefresh();
   const btn = document.getElementById('q-send');
   if (!btn) return;
   const rec = AppState.queryMode === 'recommend';
@@ -4346,6 +4347,9 @@ function qShowPickedItem() {
       + '<button type="button" class="btn btn-ghost btn-sm" data-action="q-clear-item" style="flex:none;font-size:11px;">change</button>'
       + '</div>'
     : '';
+  // Something picked to recommend: fetch its circle's link now, so Share to a
+  // WhatsApp group can open WhatsApp in the same press (v0.108.0).
+  if (can && AppState.queryMode === 'recommend') tnGroupPrefetch((document.getElementById('q-circle') || {}).value || '');
   qUpdateSendLabel();
 }
 
@@ -4440,6 +4444,10 @@ function renderQuery() {
     + '<div id="q-who-note" style="font-size:13px;color:var(--muted);margin-top:8px;">Everyone is included unless you untick them.</div>'
     + '</div>'
 
+    // How WhatsApp friends get it (v0.108.0): drawn by tnWaWayRefresh, only on
+    // Recommend and only when someone ticked needs it.
+    + '<div class="field tn-waway" data-scope="q" style="display:none;"></div>'
+
     + '<div class="field" id="q-degree-block"' + (mode === 'ask' ? '' : ' style="display:none;"') + '>'
     + '<div class="tn-sl">How far</div>'
     + '<div class="tn-deg">'
@@ -4451,6 +4459,13 @@ function renderQuery() {
     + '<div id="q-routing" style="background:var(--field);border-radius:8px;padding:12px;display:none;">'
     + '<div style="font-size:12px;color:var(--muted);">Routing preview loading\u2026</div>'
     + '</div>'
+
+    // To a whole WhatsApp group, from you (v0.108.0). ABOVE Send, which a
+    // phone holds at the foot of the screen: below it, it would be out of sight.
+    + (mode === 'recommend'
+        ? '<button type="button" class="btn btn-ghost btn-sm" id="q-group" data-action="share-wa-group" data-scope="q"'
+          + ' style="width:100%;justify-content:center;">Share to a WhatsApp group</button>'
+        : '')
 
     // The result ABOVE the button (v0.107.2): below it, on a phone, it was
     // under the button held at the foot of the screen - out of sight.
@@ -4716,6 +4731,32 @@ function initQueryView() {
   }
 }
 
+// SOMETHING TYPED ON RECOMMEND IS SAVED, into the circle on screen, through
+// the Save sheet's own code. Send and Share to a WhatsApp group (v0.108.0)
+// both save this way before they send. Returns { rec, can } or null.
+async function qSaveTyped(typed) {
+  const circleEl = document.getElementById('q-circle');
+  const pick = qPickedPlace(typed);
+  const saved = await saveRecommendation({ name: typed,
+    loc: ((document.getElementById('q-new-loc') || {}).value || '').trim(),
+    note: ((document.getElementById('q-new-note') || {}).value || '').trim(),
+    circleId: circleEl ? circleEl.value : '',
+    placeId: pick.placeId, placeTypes: pick.placeTypes });
+  if (!saved) return null;
+  const rec = saved.rec;
+  // From here it IS saved: a second press sends this one, not a copy - if
+  // the screen is still open. Closed while it saved, the pick would outlive
+  // it and be the next Recommend's (v0.107.4).
+  if (AppState.currentView === 'query') AppState.queryItemId = rec.id;
+  const box = document.getElementById('q-item-search');
+  if (box) box.value = '';
+  const res = document.getElementById('q-item-results');
+  if (res) res.style.display = 'none';
+  qShowNewFields('');
+  qPlaceClear();
+  return saved;
+}
+
 // RECOMMEND, FROM THE CIRCLE SIDE. Same sending as the library dialog - one
 // implementation, shared - only the list of who comes from this screen.
 async function handleSendRecFromCircle(btn) {
@@ -4737,26 +4778,10 @@ async function handleSendRecFromCircle(btn) {
   // order, for its reason: a failed send leaves it saved, never the reverse.
   if (!rec) {
     btn.textContent = 'Saving\u2026';
-    const circleEl = document.getElementById('q-circle');
-    const pick = qPickedPlace(typed);
-    const saved = await saveRecommendation({ name: typed,
-      loc: ((document.getElementById('q-new-loc') || {}).value || '').trim(),
-      note: ((document.getElementById('q-new-note') || {}).value || '').trim(),
-      circleId: circleEl ? circleEl.value : '',
-      placeId: pick.placeId, placeTypes: pick.placeTypes });
+    const saved = await qSaveTyped(typed);
     if (!saved) { btn.disabled = false; btn.textContent = label; return; }
     rec = saved.rec;
     can = saved.can;
-    // From here it IS saved: a second press sends this one, not a copy - if
-    // the screen is still open. Closed while it saved, the pick would outlive
-    // it and be the next Recommend's (v0.107.4).
-    if (AppState.currentView === 'query') AppState.queryItemId = rec.id;
-    const box = document.getElementById('q-item-search');
-    if (box) box.value = '';
-    const res = document.getElementById('q-item-results');
-    if (res) res.style.display = 'none';
-    qShowNewFields('');
-    qPlaceClear();
   }
   btn.textContent = 'Sending\u2026';
 
@@ -7273,12 +7298,17 @@ async function handleDeleteRec(btn) {
 // Trustnet. `inviteUrl` is that friend's OWN link (0059, personalInviteLink):
 // tap, a name and a town, and they are in. The words are dan's pick of two,
 // 1 Dec: the short one. The link keeps https:// (see inviteMessageFor).
-function recShareText(rec, can, inviteUrl) {
+// TO A WHATSAPP GROUP (v0.108.0) the link is the CIRCLE's, which anyone may
+// use, and `circleName` says so: one message cannot carry each person's own.
+function recShareText(rec, can, inviteUrl, circleName) {
   const line1 = '\ud83d\udca1 ' + can.name + (can.location ? ' \u00b7 ' + can.location : '') + (can.category ? ' (' + can.category + ')' : '');
+  const join = circleName
+    ? 'I keep my recommendations on Trustnet. Join our ' + circleName + ' circle:'
+    : 'I keep my recommendations on Trustnet. Join me there:';
   // Every way to reach it, one per line, from the one rule (v0.107.3) - it was
   // one Maps link, or a search when there was no town.
   return line1 + (rec.note ? '\n' + rec.note : '') + '\n' + itemLinksText(can, rec.tags)
-    + (inviteUrl ? '\n\nI keep my recommendations on Trustnet. Join me there:\n' + inviteUrl : '');
+    + (inviteUrl ? '\n\n' + join + '\n' + inviteUrl : '');
 }
 
 function modalShareRec(params) {
@@ -7320,7 +7350,8 @@ function modalShareRec(params) {
   }).join('');
   return '<div class="modal" style="max-width:460px;">'
     + '<div class="modal-header"><div><div class="modal-title">Send \u201c' + esc(can.name) + '\u201d</div>'
-    + '<div style="font-size:11px;color:var(--muted);margin-top:2px;">Sent personally, from you \u2014 via WhatsApp or email</div></div>'
+    // Not "from you" since v0.107.2: Trustnet sends, or you do (v0.108.0).
+    + '<div style="font-size:11px;color:var(--muted);margin-top:2px;">Trustnet sends it, or you send it from your WhatsApp</div></div>'
     + '<button class="modal-close" data-action="close-modal">\u00d7</button></div>'
     + '<div class="modal-body">'
     // type="search" gives the native clear cross where the platform has one.
@@ -7334,15 +7365,24 @@ function modalShareRec(params) {
     + '<button class="btn btn-ghost btn-sm" data-action="sr-clear-search" style="font-size:11.5px;">\u2715 Show everyone</button>'
     + '<button class="btn btn-ghost btn-sm" data-action="sr-select-all" style="font-size:11.5px;">Select all</button>'
     + '</div>'
-    + '<div style="max-height:300px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;padding:2px 8px;">'
+    // flex:none (v0.108.0): the sheet's body is a flex column, and a box that
+    // scrolls may shrink to nothing in one. With the WhatsApp switch and the
+    // group button below it, the list of people shrank to a line on a phone.
+    + '<div style="flex:none;max-height:300px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;padding:2px 8px;">'
     + (rows || '<div style="padding:12px;font-size:12px;color:var(--muted);">No members yet \u2014 add people to a circle first.</div>')
     + '</div>'
+    // How WhatsApp friends get it (v0.108.0): drawn by tnWaWayRefresh, and only
+    // when someone ticked needs it.
+    + '<div class="tn-waway" data-scope="sr" style="display:none;margin-top:12px;"></div>'
     // THE LIST SCROLLS, THIS DOES NOT. With a long list you would otherwise
     // have to scroll to the end to find the button; ticking three people near
     // the top and pressing send should not require going anywhere.
     + '<button class="btn btn-primary" id="sr-send" data-action="send-rec-multi"'
     + ' data-rec-id="' + esc(rec.id) + '" disabled'
     + ' style="width:100%;justify-content:center;margin-top:12px;opacity:.5;">Send</button>'
+    // To a whole WhatsApp group, from you, with this item's circle's link.
+    + '<button type="button" class="btn btn-ghost btn-sm" data-action="share-wa-group" data-scope="sr"'
+    + ' data-rec-id="' + esc(rec.id) + '" style="width:100%;justify-content:center;margin-top:6px;">Share to a WhatsApp group</button>'
     + '<div id="sr-result" style="font-size:12px;color:var(--muted);line-height:1.6;margin-top:10px;"></div>'
     + '</div></div>';
 }
@@ -8766,6 +8806,12 @@ function openModal(name, params) {
   });
   sizeModalToViewport();
   attachScrollAffordance();
+  // Send from Saved's group button opens WhatsApp in the same press only if
+  // the item's circle's link is already here (v0.108.0): fetch it as it opens.
+  if (name === 'share-rec') {
+    const shared = (AppState.userRecs || []).find(function(r) { return r.id === (params && params.recId); });
+    if (shared) tnGroupPrefetch(shared.circleId);
+  }
   // Re-measure when the keyboard opens or the toolbars slide away.
   if (window.visualViewport && !window._tnVvBound) {
     window._tnVvBound = true;
@@ -9247,6 +9293,9 @@ function modalAddRec() {
       + '<input type="checkbox" id="ar-send" style="width:18px;height:18px;flex:none;accent-color:var(--accent-fg);cursor:pointer;">'
       + '</label>'
       + '<div id="ar-send-box" style="display:none;margin-top:10px;"></div>'
+      // How WhatsApp friends get it, and what a send left to do (v0.108.0).
+      + '<div class="tn-waway" data-scope="ar" style="display:none;margin-top:12px;"></div>'
+      + '<div id="ar-result" style="font-size:13px;color:var(--muted);line-height:1.6;margin-top:8px;"></div>'
       + '</div>')
     + '</div>'
     + '</div>'
@@ -9423,6 +9472,7 @@ function arSendTargets() {
 // The button says what pressing it will do, and counts the way the Ask screen
 // counts, so the number means the same thing in both places.
 function arUpdateSaveLabel() {
+  tnWaWayRefresh();
   const btn = document.getElementById('ar-save');
   if (!btn) return;
   const on = (document.getElementById('ar-send') || {}).checked;
@@ -10449,6 +10499,7 @@ async function handleAddExistingPerson(btn) {
 // The button counts what is ticked, so the number on it is the number of
 // people who will receive this. Nothing else on the screen carries that.
 function srUpdateSendButton() {
+  tnWaWayRefresh();
   const btn = document.getElementById('sr-send');
   if (!btn) return;
   const n = document.querySelectorAll('.sr-cb:checked').length;
@@ -10505,6 +10556,70 @@ function srSelectAll() {
   srUpdateSendButton();
 }
 
+// HOW A WHATSAPP FRIEND GETS IT (v0.108.0). dan, 17 Dec: "we should have both
+// options : send from Trusnet, and tap-to-send available". A friend added
+// with a phone number, and not on Trustnet, gets a recommendation either from
+// Trustnet's WhatsApp number (send-rec's approved template: your name, the
+// place, their invitation - no note, no links) or from YOUR WhatsApp: it opens
+// in your chat with them, the whole message written (recShareText: the place,
+// your note, every link, their invitation), and you press Send. No app may
+// send from a person's own number, so that last press is always yours.
+// It starts on yours (dan took the recommendation: it comes from someone they
+// know, carries everything, and Meta never drops it) and the choice is kept
+// on this device. Friends on Trustnet and email friends are not affected.
+// The switch shows only when someone ticked needs it.
+const TN_WA_WAY_KEY = 'tn_wa_way';
+function tnWaWay() {
+  try { return localStorage.getItem(TN_WA_WAY_KEY) === 'trustnet' ? 'trustnet' : 'me'; }
+  catch (e) { return 'me'; }
+}
+
+function tnWaFriend(memberId) {
+  const m = AppState.userMembers.find(function(x) { return x.id === memberId; });
+  return !!(m && !m.linkedUserId && m.contactMethod === 'whatsapp' && m.contactValue);
+}
+
+// Who is ticked, on the screen each switch belongs to.
+function tnWaWayTargets(scope) {
+  if (scope === 'q') return AppState.queryMode === 'recommend' ? qChosen() : [];
+  if (scope === 'ar') return arSendTargets();
+  if (scope === 'sr') {
+    return Array.prototype.slice.call(document.querySelectorAll('.sr-cb:checked'))
+      .map(function(b) { return { memberId: b.dataset.memberId, channel: b.dataset.channel }; });
+  }
+  return [];
+}
+
+// Drawn as the Ask | Recommend switch is (.tn-seg): the way that is on is
+// filled. A first draft used the Degree buttons' look, where the way that was
+// OFF wore the action colour and read as the chosen one.
+function tnWaWayButton(way, label, current) {
+  const on = way === current;
+  return '<button type="button" class="btn' + (on ? ' on' : '') + '" style="flex:1 1 0;padding:0 10px;"'
+    + ' data-action="wa-way" data-way="' + way + '" aria-pressed="' + (on ? 'true' : 'false') + '">'
+    + label + '</button>';
+}
+
+// Called by every send screen's label update, so it follows every tick.
+function tnWaWayRefresh() {
+  const way = tnWaWay();
+  document.querySelectorAll('.tn-waway').forEach(function(el) {
+    const need = tnWaWayTargets(el.dataset.scope).some(function(t) { return tnWaFriend(t.memberId); });
+    el.style.display = need ? 'block' : 'none';
+    if (!need) { el.innerHTML = ''; return; }
+    el.innerHTML = '<div class="tn-sl">WhatsApp friends get it</div>'
+      + '<div class="tn-seg" style="display:flex;">'
+      + tnWaWayButton('trustnet', 'From Trustnet', way)
+      + tnWaWayButton('me', 'From my WhatsApp', way)
+      + '</div>'
+      + '<div class="tn-waway-says" style="font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5;">'
+      + (way === 'me'
+          ? 'Your WhatsApp opens in your chat with each friend, the message written: the place, your note, its links and their invitation. You press Send.'
+          : 'Trustnet\u2019s WhatsApp number sends it for you: your name, the place and their invitation.')
+      + '</div>';
+  });
+}
+
 // SEND TO EVERYONE TICKED (v0.87.0).
 //
 // The in-app recipients go in one press, through the same RPC the single-send
@@ -10520,7 +10635,8 @@ function srSelectAll() {
 // Returns what happened rather than rendering it, because the two callers show
 // it in different places.
 async function sendRecToMany(rec, can, targets) {
-  const sent = [], already = [], failed = [];
+  const sent = [], already = [], failed = [], byYou = [];
+  const way = tnWaWay();
   const memberOf = function(id) {
     return AppState.userMembers.find(function(m) { return m.id === id; });
   };
@@ -10551,7 +10667,10 @@ async function sendRecToMany(rec, can, targets) {
   const offApp = targets.filter(function(x) { return x.channel !== 'app'; })
     .map(function(t) { return memberOf(t.memberId); }).filter(Boolean);
   const served = {};
-  const byServer = offApp.filter(function(m) { return !m.linkedUserId; });
+  // From my WhatsApp (v0.108.0): a WhatsApp friend is yours to send to, so
+  // Trustnet does not send them a second copy.
+  const yours = function(m) { return way === 'me' && m.contactMethod === 'whatsapp' && !m.linkedUserId; };
+  const byServer = offApp.filter(function(m) { return !m.linkedUserId && !yours(m); });
   if (byServer.length) {
     try {
       const res = await fnPost('send-rec', { rec_id: rec.id, member_ids: byServer.map(function(m) { return m.id; }) });
@@ -10561,9 +10680,11 @@ async function sendRecToMany(rec, can, targets) {
 
   // What Trustnet could not deliver - WhatsApp before its template is
   // approved, or the server unreachable - falls back to a button that opens
-  // your own WhatsApp or mail. It carries the invitation the server already
-  // made, if it made one (v0.106.2: a link that cannot be made never stops the
-  // recommendation; the result line names who it went to without one).
+  // your own WhatsApp or mail. A WhatsApp friend you send to yourself
+  // (v0.108.0) gets the same button, by choice: `byYou` names them. It
+  // carries the invitation the server already made, if it made one (v0.106.2:
+  // a link that cannot be made never stops the recommendation; the result
+  // line names who it went to without one).
   const noInvite = [];
   let manual = '';
   for (const m of offApp) {
@@ -10577,8 +10698,11 @@ async function sendRecToMany(rec, can, targets) {
     if (!m.linkedUserId && !inviteUrl) noInvite.push(m.name);
     const text = recShareText(rec, can, inviteUrl);
     if (m.contactMethod === 'whatsapp') {
+      if (yours(m)) byYou.push(m.name);
       const ph = String(m.contactValue || '').replace(/[^0-9]/g, '');
-      manual += '<a class="btn btn-primary btn-sm" style="text-decoration:none;margin:3px 4px 0 0;" target="tn_ext" rel="noopener" href="https://wa.me/'
+      // tn-wa-tap: a press marks it as opened (the click handler), so with
+      // three friends you can see which are done.
+      manual += '<a class="btn btn-primary btn-sm tn-wa-tap" style="text-decoration:none;margin:3px 4px 0 0;" target="tn_ext" rel="noopener" href="https://wa.me/'
         + esc(ph) + '?text=' + encodeURIComponent(text) + '">WhatsApp ' + esc(m.name) + '</a>';
     } else {
       manual += '<a class="btn btn-secondary btn-sm" style="text-decoration:none;margin:3px 4px 0 0;" href="mailto:'
@@ -10591,13 +10715,107 @@ async function sendRecToMany(rec, can, targets) {
   // Asks are in userQueries; a recommendation leaves no local trace, so it
   // leaves this one.
   if (sent.length || manual) { try { localStorage.setItem('tn_has_recommended', '1'); } catch (e) {} }
-  return { sent: sent, already: already, failed: failed, manual: manual, noInvite: noInvite };
+  return { sent: sent, already: already, failed: failed, manual: manual, noInvite: noInvite, byYou: byYou };
 }
 
 // What a send did must be on screen when it is done (v0.107.2): dan pressed
 // Send four times for Test3 because the result was drawn out of sight.
 function tnShowResult(el) {
   try { el.scrollIntoView({ block: 'center' }); } catch (e) { /* older browsers: it is still drawn */ }
+}
+
+// SHARE TO A WHATSAPP GROUP (v0.108.0). dan, 17 Dec, asked whether a whole
+// WhatsApp group gets it, then "go". A link that names a number opens one
+// chat; WhatsApp opened with no number shows your chats, and you pick the
+// group: everyone in it gets the message from you. One message cannot carry
+// each person's own invitation, so it carries the CIRCLE's link - its Invite
+// button's, which anyone who opens it may use to join. Trustnet records
+// nothing: it cannot know who is in the group. The circle is the one on screen
+// on Recommend, and the item's own on Send from Saved.
+//
+// WHATSAPP MUST OPEN IN THE SAME PRESS: an iPhone opens another app from the
+// tap itself, not after the page has waited for the server. So the circle's
+// link is fetched beforehand (when something is picked on Recommend, and as
+// Send from Saved opens), and a saved item with its link here opens WhatsApp
+// at once. Something just typed must be saved first: that press saves, and an
+// Open WhatsApp button appears for the next one.
+function tnGroupLinkHere(circleId) {
+  return circleId ? ((AppState._groupLinks || {})[circleId] || '') : '';
+}
+
+function tnGroupLink(circleId) {
+  if (!circleId) return Promise.resolve('');
+  if (tnGroupLinkHere(circleId)) return Promise.resolve(tnGroupLinkHere(circleId));
+  AppState._groupLinkAsks = AppState._groupLinkAsks || {};
+  if (!AppState._groupLinkAsks[circleId]) {
+    AppState._groupLinkAsks[circleId] = circleInviteLink(circleId).then(function(url) {
+      AppState._groupLinkAsks[circleId] = null;
+      if (url) {
+        AppState._groupLinks = AppState._groupLinks || {};
+        AppState._groupLinks[circleId] = url;
+      }
+      return url || '';
+    });
+  }
+  return AppState._groupLinkAsks[circleId];
+}
+
+function tnGroupPrefetch(circleId) {
+  if (!circleId || AppState.isDemoMode || tnGroupLinkHere(circleId)) return;
+  tnGroupLink(circleId).catch(function(e) { console.error('circle link failed:', e); });
+}
+
+function tnGroupMessageUrl(rec, can, circleId) {
+  const link = tnGroupLinkHere(circleId);
+  const circle = link ? AppState.circleById(circleId) : null;
+  return 'https://wa.me/?text=' + encodeURIComponent(recShareText(rec, can, link, circle ? circle.name : ''));
+}
+
+async function handleShareGroup(btn) {
+  if (AppState.isDemoMode) { toast('Switch back to your account to send.', 'warn'); return; }
+  const fromSaved = btn.dataset.scope === 'sr';
+  const out = document.getElementById(fromSaved ? 'sr-result' : 'q-result');
+  let rec, circleId, typed = '';
+  if (fromSaved) {
+    rec = (AppState.userRecs || []).find(function(r) { return r.id === btn.dataset.recId; });
+    circleId = rec ? (rec.circleId || '') : '';
+  } else {
+    rec = (AppState.userRecs || []).find(function(r) { return r.id === AppState.queryItemId; });
+    circleId = (document.getElementById('q-circle') || {}).value || '';
+    typed = ((document.getElementById('q-item-search') || {}).value || '').trim();
+    if (!rec && !typed) { toast('Type what you\u2019re recommending, or pick something you\u2019ve saved.', 'warn'); return; }
+    if (!rec && looksLikeLink(typed)) { toast('Still reading the link \u2014 one moment.', 'warn'); return; }
+  }
+  let can = rec ? AppState.canonicalById(rec.canonicalId) : null;
+  if (rec && !can) return;
+
+  // Ready: WhatsApp opens in this press.
+  if (rec && (!circleId || tnGroupLinkHere(circleId))) {
+    window.open(tnGroupMessageUrl(rec, can, circleId), 'tn_ext');
+    return;
+  }
+
+  // Not yet: save what was typed and fetch the link, then a button to open it.
+  btn.disabled = true;
+  const label = btn.textContent;
+  btn.textContent = rec ? 'Getting the circle\u2019s link\u2026' : 'Saving\u2026';
+  if (!rec) {
+    const saved = await qSaveTyped(typed);
+    if (!saved) { btn.disabled = false; btn.textContent = label; return; }
+    rec = saved.rec;
+    can = saved.can;
+    qShowPickedItem();
+  }
+  await tnGroupLink(circleId);
+  btn.disabled = false;
+  btn.textContent = label;
+  if (out) {
+    out.innerHTML = '<div style="margin-top:6px;">Ready \u2014 open WhatsApp and choose the group:</div>'
+      + '<div style="display:flex;flex-wrap:wrap;">'
+      + '<a class="btn btn-primary btn-sm tn-wa-tap" style="text-decoration:none;margin:3px 4px 0 0;" target="tn_ext" rel="noopener" href="'
+      + tnGroupMessageUrl(rec, can, circleId) + '">Open WhatsApp</a></div>';
+    tnShowResult(out);
+  }
 }
 
 // The same outcome, written the same way wherever it is shown.
@@ -10621,7 +10839,11 @@ function sendResultHtml(r) {
     html += '<div style="color:var(--danger);">Could not send to ' + esc(r.failed.join(', ')) + '.</div>';
   }
   if (r.manual) {
-    html += '<div style="margin-top:6px;">These open on your phone \u2014 one tap each:</div>'
+    // Sent from your WhatsApp is NOT counted as sent (v0.108.0): Trustnet
+    // cannot know you pressed Send there.
+    html += '<div style="margin-top:6px;">' + (r.byYou && r.byYou.length
+        ? 'Ready to send from your WhatsApp \u2014 one tap each, then press Send in WhatsApp:'
+        : 'These open on your phone \u2014 one tap each:') + '</div>'
       + '<div style="display:flex;flex-wrap:wrap;">' + r.manual + '</div>';
   }
   if (r.noInvite && r.noInvite.length) {
@@ -11472,18 +11694,27 @@ async function handleSaveRec() {
   if (targets.length) {
     const can = saved.can;
     const r = await sendRecToMany(newRec, can, targets);
+    // WHATSAPP BUTTONS STAY ON SCREEN (v0.108.0). This sheet closed and said
+    // "Some need a tap from Saved", and the buttons went with it. Now the
+    // sheet stays open on the result, and Save becomes Done - a second Save
+    // would save and send it again.
+    if (r.manual) {
+      renderApp();
+      const out = document.getElementById('ar-result');
+      if (out) { out.innerHTML = sendResultHtml(r); tnShowResult(out); }
+      const saveBtn = document.getElementById('ar-save');
+      if (saveBtn) { saveBtn.textContent = 'Done'; saveBtn.style.opacity = '1'; saveBtn.dataset.action = 'close-modal'; }
+      return;
+    }
     closeModal();
     renderApp();
     // sendResultHtml is markup, and toast takes text, so the counts are said
-    // plainly here. Anyone needing a tap is named rather than counted, because
-    // a browser hands off once per gesture and pretending otherwise is the one
-    // thing this must not do.
+    // plainly here. Anyone needing a tap never gets here: see above.
     const bits = [];
     if (r.sent.length) bits.push('sent to ' + r.sent.length);
     if (r.already.length) bits.push(r.already.length + ' already had it');
     if (r.failed.length) bits.push('could not reach ' + r.failed.join(', '));
-    toast('"' + name + '" saved' + (bits.length ? ' \u2014 ' + bits.join(', ') : '')
-      + (r.manual ? '. Some need a tap from Saved.' : '.'),
+    toast('"' + name + '" saved' + (bits.length ? ' \u2014 ' + bits.join(', ') : '') + '.',
       r.failed.length ? 'warn' : 'ok');
     return;
   }
@@ -11897,6 +12128,19 @@ document.addEventListener('click', function(e) {
     qUpdateSendLabel();
     arUpdateSaveLabel();
     ssUpdateSendLabel();
+    return;
+  }
+  // A WHATSAPP BUTTON SAYS IT WAS PRESSED (v0.108.0): with three friends to
+  // send to, one trip to WhatsApp each, you can see which are done. The link
+  // itself still opens WhatsApp - nothing here stops it.
+  const waTap = e.target && e.target.closest ? e.target.closest('a.tn-wa-tap') : null;
+  if (waTap) {
+    if (!waTap.dataset.tapped) {
+      waTap.dataset.tapped = '1';
+      waTap.textContent = '\u2713 ' + waTap.textContent;
+      waTap.classList.remove('btn-primary');
+      waTap.classList.add('btn-secondary');
+    }
     return;
   }
   const target = e.target.closest('[data-action]');
@@ -12367,6 +12611,13 @@ document.addEventListener('click', function(e) {
     if (keep && keep.value) AppState.queryCircleId = keep.value;
     showView('query');
   }
+  else if (action === 'wa-way') {
+    try { localStorage.setItem(TN_WA_WAY_KEY, target.dataset.way === 'trustnet' ? 'trustnet' : 'me'); } catch (e) { /* this press still counts */ }
+    tnWaWayRefresh();
+  }
+  else if (action === 'share-wa-group') {
+    handleShareGroup(target);
+  }
   else if (action === 'q-who-all') {
     const boxes = document.querySelectorAll('.qw-cb');
     let anyUnticked = false;
@@ -12456,6 +12707,8 @@ document.addEventListener('click', function(e) {
     // rather than left showing the previous circle's members.
     AppState.queryCircleId = cid;
     if (document.getElementById('q-who')) qWhoRefresh(cid);
+    // A group share goes out with THIS circle's link (v0.108.0).
+    if (AppState.queryItemId && AppState.queryMode === 'recommend') tnGroupPrefetch(cid);
     // The chosen circle is the filled chip (v0.95.0).
     document.querySelectorAll('.q-circle-option').forEach(function(opt) {
       const isMe = opt.dataset.circleId === cid;

@@ -871,6 +871,47 @@ Added 16 Dec:
   ski friends (the 19 it passes are preconditions and what must not change);
   five sabotages, each counted once, each caught
 
+Added 17 Dec:
+
+- `whatsapp-choice-sim.js` — **a WhatsApp friend gets it from Trustnet OR
+  from your own WhatsApp, and a whole group can get it from you** (v0.108.0;
+  the doc "WhatsApp recommendations: from Trustnet, from you, and to a group",
+  dan: "go with all recommendations build 1 & 2"). No app may send from a
+  person's own number, so "from you" is the tap-to-send button: your WhatsApp
+  opens in your chat with that friend, the whole message written
+  (`recShareText`: the place, your note, every link, THEIR OWN invitation),
+  and you press Send. A switch, "WhatsApp friends get it: From Trustnet /
+  From my WhatsApp" (`tnWaWayRefresh`, drawn like Ask | Recommend), shows on
+  Recommend, Send from Saved and the Save sheet ONLY when someone ticked was
+  added by phone and is not on Trustnet; it starts on From my WhatsApp and is
+  kept on the device (`localStorage` `tn_wa_way`). Those friends skip
+  `send-rec`, are NOT counted as sent (Trustnet cannot know you pressed Send),
+  stay ticked, and a pressed button says so. The Save sheet stays open on its
+  buttons and Save becomes Done (it closed and lost them). "Share to a
+  WhatsApp group" opens WhatsApp with NO number, the message carrying the
+  CIRCLE's link (its Invite button's, `circleInviteLink`): the circle on screen
+  on Recommend, the item's own on Send from Saved; nothing is sent in the app.
+  **WHATSAPP MUST OPEN IN THE PRESS ITSELF** - an iPhone refuses an app opened
+  after the page waited, which Chrome allows - so the link is fetched before
+  (`tnGroupPrefetch`, on a pick and as Send from Saved opens), and when it is
+  not here, or the thing was just typed and must be saved first, the press
+  prepares and an Open WhatsApp button appears; the sim records whether every
+  `window.open` happened INSIDE the press. Its first pictures found two faults
+  no check had asked about: the switch drawn like the Degree buttons, where the
+  way that was OFF wore the action colour; and the list of people on Send from
+  Saved shrinking to a 6px line once the sheet grew (a scrolling box in a flex
+  column may shrink to nothing - `flex:none` now, and checked). Baseline
+  `pre-v0.108.0/`; control fails 33 of 54 (the 21 it passes are
+  preconditions, what must not change - the old list kept its height, having
+  nothing below it - and two that pass because the old app does nothing
+  there); ten sabotages, each counted once, each caught.
+  `--shot=DIR` saves ten pictures. `rec-delivery-sim` now sets From Trustnet
+  (it is about Trustnet sending); `send-to-many-sim` and `ask-recommend-sim`
+  lift the new functions; `recommend-new-sim` follows `qSaveTyped`. Not here:
+  WhatsApp itself, and whether an iPhone keeps the app when you come back.
+  A drawing in a RENDER function must not fetch: the first draft fetched the
+  circle's link inside `modalShareRec`, and two vm sims that lift it crashed
+
 Added 6 Oct:
 
 - `version-check-sim.js` — the app notices when it is out of date and replaces

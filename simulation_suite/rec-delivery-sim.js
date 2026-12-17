@@ -210,6 +210,11 @@ const MEMBERS = [M('m1', 'dan test', 'whatsapp', '+972500000001', 'u-1'), M('m2'
 const NAMES = ['Cafe Italya', 'Machneyuda', 'Mona', 'Hatch', 'Azura', 'Pepito', 'Abu Shukri', 'Morris', 'Talbiye', 'Eucalyptus', 'Chakra', 'Satya'];
 async function open(browser, mode) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true });
+  // FROM TRUSTNET (v0.108.0). This sim is about Trustnet sending; since
+  // v0.108.0 a WhatsApp friend gets it that way only when the switch says
+  // From Trustnet (it starts on From my WhatsApp). whatsapp-choice-sim holds
+  // the switch and its default; here it is set the way this sim describes.
+  await ctx.addInitScript(() => { try { localStorage.setItem('tn_wa_way', 'trustnet'); } catch (e) {} });
   const w = { sendRec: [], invites: [], inApp: [] };
   const now = new Date().toISOString();
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };

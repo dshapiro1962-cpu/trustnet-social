@@ -104,7 +104,9 @@ ctx.SUMMARY_STYLE = '';
 vm.createContext(ctx);
 
 ['modalShareRec', 'srUpdateSendButton', 'srSelectAll', 'srClearSearch', 'srOnTick',
-  'sendRecToMany', 'sendResultHtml', 'handleSendRecMulti']
+  'sendRecToMany', 'sendResultHtml', 'handleSendRecMulti',
+  // v0.108.0: the send labels draw the WhatsApp switch, and the send reads it
+  'tnWaWay', 'tnWaFriend', 'tnWaWayTargets', 'tnWaWayButton', 'tnWaWayRefresh']
   .forEach((n) => { const code = grab(n); if (code) vm.runInContext(code, ctx); });
 
 console.log('\n-- the dialog offers a tick per person --\n');

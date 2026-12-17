@@ -93,13 +93,19 @@ const ctx = {
     canonicalById: (id) => ({ k1: { id: 'k1', name: 'Xing Wong BBQ', location: 'Ramat Gan', imageEmoji: '🍜' },
                               k2: { id: 'k2', name: 'Gal the Exterminator', location: '', imageEmoji: '🔨' } }[id]),
   },
+  // The circle's link, for the group share (v0.108.0): not what this sim is about.
+  circleInviteLink: async () => '',
   sb: { rpc: async (fn, args) => { rpcCalls.push({ fn, args });
         return args.p_member_id === 'm2' ? { data: { ok: false, error: 'already_sent' } } : { data: { ok: true } }; } },
 };
 vm.createContext(ctx);
 ['qWhoHtml', 'qChosen', 'qApplyDegreeToWho', 'qUpdateSendLabel', 'qWhoRefresh',
  'qItemResultsHtml', 'qShowPickedItem', 'sendRecToMany', 'sendResultHtml',
- 'handleSendRecFromCircle'].forEach((n) => { const c = grab(n); if (c) vm.runInContext(c, ctx); });
+ 'handleSendRecFromCircle', 'qSaveTyped',
+ // v0.108.0: the send labels draw the WhatsApp switch, and the send reads it
+ 'tnWaWay', 'tnWaFriend', 'tnWaWayTargets', 'tnWaWayButton', 'tnWaWayRefresh',
+ // ...and picking something fetches its circle's link for the group share
+ 'tnGroupLinkHere', 'tnGroupLink', 'tnGroupPrefetch'].forEach((n) => { const c = grab(n); if (c) vm.runInContext(c, ctx); });
 
 console.log('\n-- everyone in the circle, ticked by default --\n');
 

@@ -271,7 +271,10 @@ function seed() {
     ck('a new saved item is built in exactly one place', (code.match(/const newRec = \{ id: uid\(\)/g) || []).length === 1, (code.match(/const newRec = \{ id: uid\(\)/g) || []).length);
     ck('...inside saveRecommendation', /const newRec = \{ id: uid\(\)/.test(body('saveRecommendation')));
     ck('the Save sheet goes through it', /saveRecommendation\(/.test(body('handleSaveRec')));
-    ck('Recommend goes through it', /saveRecommendation\(/.test(body('handleSendRecFromCircle')));
+    // Since v0.108.0 through qSaveTyped, which Send and Share to a WhatsApp
+    // group both call: still saveRecommendation, one step down.
+    ck('Recommend goes through it', /saveRecommendation\(/.test(body('handleSendRecFromCircle'))
+      || (/qSaveTyped\(/.test(body('handleSendRecFromCircle')) && /saveRecommendation\(/.test(body('qSaveTyped'))));
   } catch (e) {
     fail++; console.log('  FAIL  threw: ' + String(e && e.message || e).split('\n')[0]);
   } finally { await browser.close(); }
